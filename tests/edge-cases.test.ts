@@ -1,4 +1,4 @@
-import nock = require('nock');
+import nock from 'nock';
 import { KeezApi } from '@/keezApi';
 import { MeasureUnit } from '@/config/measureUnit';
 import { PaymentType } from '@/config/paymentType';

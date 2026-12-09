@@ -1,4 +1,4 @@
-import nock = require('nock');
+import nock from 'nock';
 import axios, { AxiosError, AxiosInstance } from 'axios';
 import { KeezApi } from '@/keezApi';
 import { apiGenerateToken } from '@/api/authorise';
