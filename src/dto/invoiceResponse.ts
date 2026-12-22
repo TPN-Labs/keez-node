@@ -36,6 +36,8 @@ export interface Item {
 }
 
 export interface InvoiceResponse {
+    /** The `notes` of the invoice request. Missing when the invoice has none. */
+    comments?: string;
     currencyCode: string;
     discountGrossValue: number;
     discountNetValue: number;

@@ -51,6 +51,7 @@ interface ApiInvoiceItem {
 }
 
 interface ApiInvoiceResponse {
+    comments?: string;
     currencyCode: string;
     discountGrossValue: number;
     discountNetValue: number;
@@ -134,6 +135,7 @@ export async function apiGetInvoiceByExternalId(params: ViewInvoiceParams): Prom
         }));
 
         return {
+            comments: responseObject.comments,
             currencyCode: responseObject.currencyCode,
             discountGrossValue: responseObject.discountGrossValue,
             discountNetValue: responseObject.discountNetValue,

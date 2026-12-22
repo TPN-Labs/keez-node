@@ -33,6 +33,7 @@ export interface InvoiceLineItem {
     readonly discountNetValueCurrency?: number;
     readonly discountGrossValueCurrency?: number;
     readonly discountVatValueCurrency?: number;
+    /** Printed under the item name. Sent to Keez as `itemDescription`. */
     readonly description?: string;
 }
 
@@ -70,6 +71,7 @@ export interface InvoiceRequestV2 {
     readonly discountGrossValueCurrency?: number;
     /** Defaults to the total of the lines. */
     readonly discountVatValueCurrency?: number;
+    /** Printed at the bottom of the invoice. Sent to Keez as `comments`. */
     readonly notes?: string;
     /**
      * Set only for a global (whole-invoice) discount. Keez then requires every line to carry the same discount
