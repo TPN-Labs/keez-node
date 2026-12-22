@@ -15,8 +15,12 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  staging-contract:
+    uses: ./.github/workflows/staging-contract.yml
+    secrets: inherit
+
   publish-npm:
-    needs: build
+    needs: [build, staging-contract]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

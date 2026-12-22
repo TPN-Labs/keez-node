@@ -1,0 +1,63 @@
+{
+    "series": "SERIE",
+    "documentDate": 20260328,
+    "dueDate": 20260328,
+    "vatOnCollection": false,
+    "currencyCode": "RON",
+    "paymentTypeId": 3,
+    "originalNetAmount": 70,
+    "originalVatAmount": 14.7,
+    "netAmount": 63,
+    "vatAmount": 13.23,
+    "grossAmount": 76.23,
+    "discountType": "Percent",
+    "discountPercent": 10,
+    "discountValueOnNet": true,
+    "discountNetValue": 7,
+    "discountVatValue": 1.47,
+    "discountGrossValue": 8.47,
+    "partner": {
+        "isLegalPerson": true,
+        "partnerName": "DIGITAL KEEZ SRL",
+        "identificationNumber": "37888790",
+        "countryCode": "RO"
+    },
+    "invoiceDetails": [
+        {
+            "itemExternalId": "ITEM_EXTERNAL_ID",
+            "measureUnitId": 1,
+            "unitPrice": 15,
+            "quantity": 2,
+            "originalNetAmount": 30,
+            "originalVatAmount": 6.3,
+            "netAmount": 27,
+            "vatPercent": 21,
+            "vatAmount": 5.67,
+            "grossAmount": 32.67,
+            "discountType": "Percent",
+            "discountPercent": 10,
+            "discountValueOnNet": true,
+            "discountNetValue": 3,
+            "discountVatValue": 0.63,
+            "discountGrossValue": 3.63
+        },
+        {
+            "itemExternalId": "ITEM_EXTERNAL_ID",
+            "measureUnitId": 1,
+            "unitPrice": 10,
+            "quantity": 4,
+            "originalNetAmount": 40,
+            "originalVatAmount": 8.4,
+            "netAmount": 36,
+            "vatPercent": 21,
+            "vatAmount": 7.56,
+            "grossAmount": 43.56,
+            "discountType": "Percent",
+            "discountPercent": 10,
+            "discountValueOnNet": true,
+            "discountNetValue": 4,
+            "discountVatValue": 0.84,
+            "discountGrossValue": 4.84
+        }
+    ]
+}

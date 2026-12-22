@@ -1,0 +1,45 @@
+{
+    "series": "SERIE",
+    "documentDate": 20260328,
+    "dueDate": 20260328,
+    "vatOnCollection": false,
+    "currencyCode": "RON",
+    "referenceCurrencyCode": "EUR",
+    "exchangeRate": 4.9767,
+    "originalNetAmount": 497.67,
+    "originalNetAmountCurrency": 100,
+    "originalVatAmount": 104.51,
+    "originalVatAmountCurrency": 21,
+    "netAmount": 497.67,
+    "netAmountCurrency": 100,
+    "vatAmount": 104.51,
+    "vatAmountCurrency": 21,
+    "grossAmount": 602.18,
+    "grossAmountCurrency": 121,
+    "paymentTypeId": 3,
+    "partner": {
+        "isLegalPerson": true,
+        "partnerName": "DIGITAL KEEZ SRL",
+        "identificationNumber": "37888790"
+    },
+    "invoiceDetails": [
+        {
+            "itemExternalId": "ITEM_EXTERNAL_ID",
+            "measureUnitId": 1,
+            "quantity": 2,
+            "unitPrice": 248.835,
+            "unitPriceCurrency": 50,
+            "originalNetAmount": 497.67,
+            "originalNetAmountCurrency": 100,
+            "originalVatAmount": 104.51,
+            "originalVatAmountCurrency": 21,
+            "netAmount": 497.67,
+            "netAmountCurrency": 100,
+            "vatAmount": 104.51,
+            "vatAmountCurrency": 21,
+            "grossAmount": 602.18,
+            "grossAmountCurrency": 121,
+            "vatPercent": 21
+        }
+    ]
+}

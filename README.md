@@ -989,6 +989,17 @@ try {
 
 Contributions, issues and feature requests are welcome!
 
+### Tests
+
+`npm test` needs Node 24.9 or later and no Keez account. Two more suites run against Keez staging and need
+`KEEZ_STAGING_APP_ID`, `KEEZ_STAGING_CLIENT_EID` and `KEEZ_STAGING_SECRET`:
+
+| Command | What it does |
+|---------|--------------|
+| `npm run test:e2e` | Contract suite: creates its own items and invoices, then deactivates, cancels or deletes them. Fails when the fields of a response differ from `tests/fixtures/staging`. Sends one email, to `KEEZ_STAGING_EMAIL_TO` or a reserved `example.com` address. Runs every night and before each release |
+| `npm run test:e2e:record` | The same suite, but it rewrites `tests/fixtures/staging`. Commit the result after checking the diff |
+| `npm run test:integration` | Read-only checks on the existing data of the account, which has to be varied. Not run in CI: a failure can print that data |
+
 ## License
 
 Copyright 2023 - 2026 [TPN LABS](https://tpn-labs.com) - All rights reserved. This project is [BSD-3-Clause](LICENSE) licensed.

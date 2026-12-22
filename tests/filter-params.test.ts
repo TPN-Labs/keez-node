@@ -1,4 +1,5 @@
 import nock from 'nock';
+import recordedList from './fixtures/invoice-list.json';
 import { KeezApi } from '@/keezApi';
 import { InvoiceFilterParams } from '@/dto/invoices';
 import { ItemFilterParams } from '@/dto/items';
@@ -31,28 +32,7 @@ describe('Filter Parameters Tests', () => {
     });
 
     describe('Invoice Filter Parameters', () => {
-        const mockInvoicesResponse = {
-            first: 0,
-            last: 0,
-            recordsCount: 1,
-            data: [
-                {
-                    externalId: 'inv-1',
-                    series: 'INV',
-                    number: 1,
-                    documentDate: 20230101,
-                    dueDate: 20230115,
-                    status: 'Valid',
-                    clientName: 'Test Client',
-                    partnerName: 'Test Partner',
-                    currencyCode: 'RON',
-                    referenceCurrencyCode: 'RON',
-                    netAmount: 100,
-                    vatAmount: 19,
-                    grossAmount: 119,
-                },
-            ],
-        };
+        const mockInvoicesResponse = { ...recordedList, recordsCount: 1, data: [recordedList.data[0]] };
 
         it('should filter invoices by fromDate', async () => {
             nock(baseDomain)
