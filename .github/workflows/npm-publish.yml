@@ -8,12 +8,9 @@ permissions:
   contents: read
 
 jobs:
-  staging-contract:
-    uses: ./.github/workflows/staging-contract.yml
-    secrets: inherit
-
+  # The staging contract suite (`npm run test:e2e`) is not run here: it needs the Keez credentials, which are
+  # deliberately not stored as repository secrets. Run it on your machine before you create the release.
   publish-npm:
-    needs: staging-contract
     runs-on: ubuntu-latest
     permissions:
       contents: read
