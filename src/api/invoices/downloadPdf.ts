@@ -8,6 +8,8 @@ import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 import { parseFileName } from '@/helpers/parseFileName';
 
 const PDF_MARKER = '%PDF-';
+/** PDF readers accept other bytes before the marker, as long as it is within this many bytes. */
+const PDF_MARKER_RANGE = 1024;
 const PDF_CONTENT_TYPE = /^\s*application\/pdf\s*(;|$)/i;
 
 interface DownloadPdfParams {
@@ -46,9 +48,8 @@ export async function apiDownloadInvoicePdf(params: DownloadPdfParams): Promise<
 
     const data = Buffer.from(response.data);
     const contentType = response.headers['content-type']?.toString();
-    // Either sign is enough: a PDF can have a generic content type, or bytes before its marker
-    const isPdf =
-        data.toString('latin1', 0, PDF_MARKER.length) === PDF_MARKER || PDF_CONTENT_TYPE.test(contentType ?? '');
+    // Either sign is enough, since a PDF can have a generic content type
+    const isPdf = data.subarray(0, PDF_MARKER_RANGE).includes(PDF_MARKER) || PDF_CONTENT_TYPE.test(contentType ?? '');
     if (!data.length || !isPdf) {
         throw toUnexpectedResponseError('Failed to download invoice PDF', 'a body that is not a PDF', response, log);
     }

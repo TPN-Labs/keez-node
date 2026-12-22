@@ -105,8 +105,20 @@ describe('Invoice PDF', () => {
             await expect(download()).resolves.toBeDefined();
         });
 
-        it('should accept a body labelled as a PDF that does not start with the PDF marker', async () => {
-            replyWith('\n%PDF-1.7', { 'Content-Type': 'Application/PDF; charset=binary' });
+        it('should accept a PDF with a generic content type and bytes before the PDF marker', async () => {
+            replyWith('\ufeff\n%PDF-1.7', { 'Content-Type': 'application/octet-stream' });
+
+            await expect(download()).resolves.toBeDefined();
+        });
+
+        it('should reject a body that mentions the PDF marker only far from its start', async () => {
+            replyWith(`${' '.repeat(1024)}%PDF-1.7`, { 'Content-Type': 'text/html' });
+
+            await catchError();
+        });
+
+        it('should accept a body labelled as a PDF that has no PDF marker near its start', async () => {
+            replyWith(`${' '.repeat(1024)}%PDF-1.7`, { 'Content-Type': 'Application/PDF; charset=binary' });
 
             await expect(download()).resolves.toBeDefined();
         });
@@ -120,7 +132,7 @@ describe('parseFileName', () => {
         ['an empty file name', 'attachment; filename=""', undefined],
         ['an unquoted name', 'attachment; filename=INV_12.pdf; size=3', 'INV_12.pdf'],
         ['any letter case and spacing', 'Attachment;FileName = "a.pdf"', 'a.pdf'],
-        ['separators and escapes in quotes', String.raw`attachment; filename="a;b=\"c\".pdf"`, 'a;b="c".pdf'],
+        ['separators and escapes in quotes', String.raw`attachment; filename="a;b=\"c\".pdf"`, 'a;b=_c_.pdf'],
         ['file name text inside another parameter', 'attachment; name="x; filename=no.pdf"; filename=a.pdf', 'a.pdf'],
         ['UTF-8 filename*', "attachment; filename*=UTF-8''Factur%C4%83%20%E2%82%AC.pdf", 'Factură €.pdf'],
         ['ISO-8859-1 filename*', "attachment; filename*=iso-8859-1'ro'%EEn.pdf", 'în.pdf'],
@@ -130,6 +142,11 @@ describe('parseFileName', () => {
         ['malformed filename*', 'attachment; filename=a.pdf; filename*=b.pdf', 'a.pdf'],
         ['path separators', 'attachment; filename="../../etc/INV/12.pdf"', '.._.._etc_INV_12.pdf'],
         ['encoded path separators', "attachment; filename*=UTF-8''..%2F..%5Ca%00.pdf", '.._.._a_.pdf'],
+        ['a Windows drive', 'attachment; filename="C:a.pdf"', 'C_a.pdf'],
+        ['characters Windows does not allow', 'attachment; filename="a<b>c|d?e*f.pdf"', 'a_b_c_d_e_f.pdf'],
+        // Node reads header bytes as latin1
+        ['raw UTF-8', `attachment; filename="${Buffer.from('Factură.pdf').toString('latin1')}"`, 'Factură.pdf'],
+        ['raw latin1', 'attachment; filename="în.pdf"', 'în.pdf'],
         ['a name that is a folder', 'attachment; filename=".."', undefined],
     ])('should handle %s', (_name, header, expected) => {
         expect(parseFileName(header)).toBe(expected);
