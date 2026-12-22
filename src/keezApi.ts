@@ -44,7 +44,7 @@ export class KeezApi {
     private modeVersion = 0;
     private readonly logger: KeezLogger;
     private readonly httpClient: AxiosInstance;
-    private refreshPromise: Promise<void> | null = null;
+    private refreshPromise: Promise<string> | null = null;
 
     public readonly invoices: InvoiceClient;
     public readonly items: ItemClient;
@@ -75,7 +75,8 @@ export class KeezApi {
      * Set live mode. Clears any cached auth tokens to prevent
      * a staging token from being used against production.
      *
-     * A call still waiting for its token when the mode changes is sent to the new environment.
+     * Only calls started afterwards use the new environment. A call already in progress
+     * finishes on the environment it started on.
      */
     public setLive(mode: boolean) {
         if (this.isLive !== mode) {
@@ -89,14 +90,16 @@ export class KeezApi {
 
     /** @internal */
     async ensureValidToken(): Promise<string> {
-        return (await this.getCommonParams()).bearerToken;
+        if (this.authToken && this.authResponse && !(this.authResponse.expires_at < Date.now())) {
+            return this.authToken;
+        }
+        this.logger.info('Token is invalid or expired, refreshing');
+        // If a refresh is already in progress, wait for it instead of firing another
+        this.refreshPromise ??= this.doRefreshToken();
+        return this.refreshPromise;
     }
 
-    private hasValidToken(): boolean {
-        return !!this.authToken && !!this.authResponse && !(this.authResponse.expires_at < Date.now());
-    }
-
-    private async doRefreshToken(): Promise<void> {
+    private async doRefreshToken(): Promise<string> {
         const startedAt = this.modeVersion;
         try {
             const authResponse = await apiGenerateToken({
@@ -105,13 +108,12 @@ export class KeezApi {
                 apiSecret: this.apiSecret,
                 logger: this.logger,
             });
+            // After a mode change the token is only for the calls that were already waiting for it
             if (startedAt === this.modeVersion) {
                 this.authResponse = authResponse;
                 this.authToken = authResponse.access_token;
             }
-        } catch (error) {
-            // A failure of the previous environment says nothing about the current one
-            if (startedAt === this.modeVersion) throw error;
+            return authResponse.access_token;
         } finally {
             // After a mode change, refreshPromise may already belong to a newer refresh
             if (startedAt === this.modeVersion) this.refreshPromise = null;
@@ -120,25 +122,18 @@ export class KeezApi {
 
     /**
      * Get the parameters every request needs, refreshing the token first if necessary.
-     * The domain and the token are read together, with no `await` in between, so that
-     * `setLive` cannot pair the domain of one environment with the token of the other.
+     * The domain is read before waiting for the token, so that a call finishes on the
+     * environment it started on even if `setLive` is called in the meantime.
      * @internal
      */
     async getCommonParams() {
-        while (!this.hasValidToken()) {
-            this.logger.info('Token is invalid or expired, refreshing');
-            const startedAt = this.modeVersion;
-            // If a refresh is already in progress, wait for it instead of firing another
-            this.refreshPromise ??= this.doRefreshToken();
-            await this.refreshPromise;
-            // Only a mode change calls for another attempt, not a token that is already expired
-            if (startedAt === this.modeVersion) break;
-        }
+        const baseDomain = this.getBaseDomain();
+        const bearerToken = await this.ensureValidToken();
         return {
-            baseDomain: this.getBaseDomain(),
+            baseDomain,
             appId: this.appId,
             appClientId: this.apiClientId,
-            bearerToken: this.authToken!,
+            bearerToken,
             httpClient: this.httpClient,
             logger: this.logger,
         };

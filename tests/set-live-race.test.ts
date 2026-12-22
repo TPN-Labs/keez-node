@@ -59,7 +59,7 @@ describe('setLive while calls are in progress', () => {
         nock.enableNetConnect();
     });
 
-    it('discards a token issued by the previous environment and requests a new one', async () => {
+    it('finishes a waiting call where it started and does not reuse its token for the new environment', async () => {
         const calls = recordItemCalls();
         const staging = holdToken(STAGING, 200, tokenBody('staging-token'));
         mockToken(PRODUCTION, 'production-token');
@@ -72,13 +72,13 @@ describe('setLive while calls are in progress', () => {
         await callA;
         await api.getAllItems();
 
-        expect(calls).toEqual([`${PRODUCTION} Bearer production-token`, `${PRODUCTION} Bearer production-token`]);
+        expect(calls).toEqual([`${STAGING} Bearer staging-token`, `${PRODUCTION} Bearer production-token`]);
     });
 
     it('does not make a call started after the switch wait for the previous refresh', async () => {
         const calls = recordItemCalls();
         const staging = holdToken(STAGING, 200, tokenBody('staging-token'));
-        // Answers once: call A has to reuse the token call B obtained.
+        // Answers once: the late staging token must not replace the production one.
         mockToken(PRODUCTION, 'production-token');
         const api = createApi();
 
@@ -88,8 +88,13 @@ describe('setLive while calls are in progress', () => {
         await api.getAllItems();
         staging.release();
         await callA;
+        await api.getAllItems();
 
-        expect(calls).toEqual([`${PRODUCTION} Bearer production-token`, `${PRODUCTION} Bearer production-token`]);
+        expect(calls).toEqual([
+            `${PRODUCTION} Bearer production-token`,
+            `${STAGING} Bearer staging-token`,
+            `${PRODUCTION} Bearer production-token`,
+        ]);
     });
 
     it('keeps the new refresh shared when the previous one finishes first', async () => {
@@ -109,10 +114,14 @@ describe('setLive while calls are in progress', () => {
         production.release();
         await Promise.all([callA, callB, callC]);
 
-        expect(calls).toEqual(Array(3).fill(`${PRODUCTION} Bearer production-token`));
+        expect(calls).toEqual([
+            `${STAGING} Bearer staging-token`,
+            `${PRODUCTION} Bearer production-token`,
+            `${PRODUCTION} Bearer production-token`,
+        ]);
     });
 
-    it('ignores an authentication failure from the previous environment', async () => {
+    it('reports a failure of the previous environment only to the call that started there', async () => {
         const calls = recordItemCalls();
         const staging = holdToken(STAGING, 400, { error: 'invalid_client' });
         mockToken(PRODUCTION, 'production-token');
@@ -122,7 +131,8 @@ describe('setLive while calls are in progress', () => {
         await staging.requested;
         api.setLive(true);
         staging.release();
-        await callA;
+        await expect(callA).rejects.toThrow(KeezAuthError);
+        await api.getAllItems();
 
         expect(calls).toEqual([`${PRODUCTION} Bearer production-token`]);
     });
@@ -144,6 +154,29 @@ describe('setLive while calls are in progress', () => {
             `${STAGING} Bearer staging-token`,
             `${PRODUCTION} Bearer production-token`,
         ]);
+    });
+
+    it('does not send a write started on staging to production', async () => {
+        const paths: string[] = [];
+        for (const domain of [STAGING, PRODUCTION]) {
+            nock(domain)
+                .delete(/.*/)
+                .reply((request: Request) => {
+                    paths.push(new URL(request.url).origin);
+                    return [200, {}];
+                });
+        }
+        const staging = holdToken(STAGING, 200, tokenBody('staging-token'));
+        mockToken(PRODUCTION, 'production-token');
+        const api = createApi();
+
+        const deletion = api.deleteInvoice('invoice-1');
+        await staging.requested;
+        api.setLive(true);
+        staging.release();
+        await deletion;
+
+        expect(paths).toEqual([STAGING]);
     });
 
     it('still reports an authentication failure of the current environment and recovers on the next call', async () => {
