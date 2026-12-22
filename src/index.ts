@@ -31,6 +31,7 @@ export {
     SendInvoiceEmailParams,
     InvoiceRequestV2,
     InvoiceLineItem,
+    InvoicePdfFile,
 } from './dto/invoices';
 
 // Item DTOs
@@ -43,6 +44,9 @@ export {
     ItemOrderProperty,
     AllItemsResponse,
 } from './dto/items';
+
+// Nomenclature DTOs
+export { MeasureUnitResponse, PaymentTypeResponse } from './dto/nomenclature';
 
 // Auth DTOs
 export { AuthResponse } from './dto/authResponse';
