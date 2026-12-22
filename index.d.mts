@@ -1,5 +1,5 @@
 export { KeezApi } from './dist/types/src/keezApi.js';
-export { KeezError, KeezAuthError, KeezApiError } from './dist/types/src/errors/KeezError.js';
+export { KeezError, KeezAuthError, KeezApiError, KeezNetworkError, KeezErrorDetail } from './dist/types/src/errors/KeezError.js';
 
 // Config
 export { PaymentType } from './dist/types/src/config/paymentType.js';

@@ -1,8 +1,8 @@
 import axios, { AxiosInstance } from 'axios';
-import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage, getValidationErrorMessage } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
+import { getValidationErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid } from '@/helpers/encodePathId';
 import { requireId } from '@/helpers/requireId';
 
@@ -35,11 +35,12 @@ export async function apiValidateInvoice(params: ValidateInvoiceParams): Promise
 
         return 'VALIDATED';
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getValidationErrorMessage(error);
-            log.error(`Error validating invoice (id: ${params.invoiceId}): ${errorMessage}`);
-            throw new KeezApiError(`Failed to validate invoice: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezApiError(`Failed to validate invoice: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'invoices.validate',
+            failure: 'Failed to validate invoice',
+            logPrefix: `Error validating invoice (id: ${params.invoiceId})`,
+            log,
+            describe: getValidationErrorMessage,
+        });
     }
 }

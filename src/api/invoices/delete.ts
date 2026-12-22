@@ -1,8 +1,7 @@
 import axios, { AxiosInstance } from 'axios';
-import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
 import { encodeClientEid } from '@/helpers/encodePathId';
 import { requireId } from '@/helpers/requireId';
 
@@ -34,11 +33,11 @@ export async function apiDeleteInvoice(params: DeleteInvoiceParams): Promise<voi
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getErrorMessage(error);
-            log.error(`Error deleting invoice (${params.invoiceId}): ${errorMessage}`);
-            throw new KeezApiError(`Failed to delete invoice: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezApiError(`Failed to delete invoice: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'invoices.delete',
+            failure: 'Failed to delete invoice',
+            logPrefix: `Error deleting invoice (${params.invoiceId})`,
+            log,
+        });
     }
 }

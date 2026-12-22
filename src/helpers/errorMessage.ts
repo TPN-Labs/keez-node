@@ -47,6 +47,7 @@ function toDetail(entry: unknown): string {
 
 /** For a successful request whose body cannot be used. `problem` completes "Keez returned ...". */
 export function toUnexpectedResponseError(
+    operation: string,
     action: string,
     problem: string,
     response: AxiosResponse<unknown>,
@@ -56,5 +57,5 @@ export function toUnexpectedResponseError(
     const shownBody = body.length > MAX_BODY_LENGTH ? `${body.slice(0, MAX_BODY_LENGTH)}...` : body || '(empty body)';
     const message = `${action}: Keez returned ${problem} (HTTP ${response.status}): ${shownBody}`;
     log.error(message);
-    return new KeezApiError(message, response.status);
+    return new KeezApiError(message, response.status, undefined, { operation });
 }

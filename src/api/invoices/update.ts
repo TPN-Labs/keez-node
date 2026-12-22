@@ -1,10 +1,9 @@
 import axios, { AxiosInstance } from 'axios';
 import { InvoiceRequestV2 } from '@/dto/invoices';
 import { buildV2Body } from '@/api/invoices/buildV2Body';
-import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 
 interface UpdateInvoiceParams {
@@ -34,11 +33,11 @@ export async function apiUpdateInvoice(params: UpdateInvoiceParams): Promise<voi
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getErrorMessage(error);
-            log.error(`Error updating invoice (${params.invoiceId}): ${errorMessage}`);
-            throw new KeezApiError(`Failed to update invoice: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezApiError(`Failed to update invoice: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'invoices.update',
+            failure: 'Failed to update invoice',
+            logPrefix: `Error updating invoice (${params.invoiceId})`,
+            log,
+        });
     }
 }

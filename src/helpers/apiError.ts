@@ -1,0 +1,70 @@
+import axios from 'axios';
+import { KeezApiError, KeezApiErrorFields, KeezErrorDetail, KeezNetworkError } from '@/errors/KeezError';
+import { decodeBody } from '@/helpers/decodeBody';
+import { getErrorMessage } from '@/helpers/errorMessage';
+import { KeezLogger } from '@/helpers/keezLogger';
+
+interface ApiErrorContext {
+    /** Method of the resource client that failed, e.g. `invoices.create`. */
+    readonly operation: string;
+    /** Start of the error message, e.g. `Failed to create invoice`. */
+    readonly failure: string;
+    /** Start of the logged message, which can name the record, e.g. `Error deleting invoice (id-1)`. */
+    readonly logPrefix: string;
+    readonly log: KeezLogger;
+    /** How to describe a failed request. */
+    readonly describe?: (error: unknown) => string;
+}
+
+/** Builds the error to throw for anything caught while sending a request. */
+export function toApiError(error: unknown, context: ApiErrorContext): KeezApiError {
+    const { operation, failure, logPrefix, log, describe = getErrorMessage } = context;
+    if (!axios.isAxiosError(error)) {
+        return new KeezApiError(`${failure}: ${getErrorMessage(error)}`, undefined, error, { operation });
+    }
+
+    const errorMessage = describe(error);
+    log.error(`${logPrefix}: ${errorMessage}`);
+    const message = `${failure}: ${errorMessage}`;
+    if (!error.response) {
+        return new KeezNetworkError(message, undefined, error, { operation });
+    }
+    const responseBody = decodeBody(error.response.data);
+    return new KeezApiError(message, error.response.status, error, {
+        operation,
+        responseBody,
+        ...parseErrorBody(responseBody),
+    });
+}
+
+/** Reads the Keez error model. Proxies in front of Keez answer with other bodies, so no field is certain. */
+function parseErrorBody(body: unknown): Partial<KeezApiErrorFields> {
+    const { Code, Id, Moment, errors } = toRecord(body);
+    return {
+        code: toText(Code),
+        errorId: toText(Id),
+        moment: toText(Moment),
+        details: Array.isArray(errors) ? errors.map(toDetail).filter(hasContent) : undefined,
+    };
+}
+
+function toDetail(entry: unknown): KeezErrorDetail {
+    if (typeof entry === 'string') {
+        return { message: entry };
+    }
+    const { code, message } = toRecord(entry);
+    return { code: toText(code), message: toText(message) };
+}
+
+function hasContent({ code, message }: KeezErrorDetail): boolean {
+    return code !== undefined || message !== undefined;
+}
+
+function toRecord(value: unknown): Record<string, unknown> {
+    return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+
+/** Keez documents `Code` as a number but sends a string. */
+function toText(value: unknown): string | undefined {
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
+}
