@@ -12,7 +12,9 @@ import { apiDeleteInvoice } from './api/invoices/delete';
 import { apiSubmitEfactura } from './api/invoices/submitEfactura';
 import { apiCancelInvoice } from './api/invoices/cancel';
 import { apiDownloadInvoicePdf } from './api/invoices/downloadPdf';
+import { ShortInvoiceResponse } from './dto/allInvoicesResponse';
 import { AuthResponse } from './dto/authResponse';
+import { IterateParams, PaginationParams } from './dto/common';
 import { InvoiceFilterParams, InvoiceRequestV2, SendInvoiceEmailParams } from './dto/invoices';
 import {
     apiGetAllItems,
@@ -31,9 +33,10 @@ import {
     UpdateItemRequest,
 } from './dto/items';
 import { buildRecipients } from './helpers/buildRecipients';
+import { iteratePages } from './helpers/iteratePages';
 import { KeezLogger, noopLogger } from './helpers/keezLogger';
 import { createHttpClient } from './http/createHttpClient';
-import { KeezApiError } from './errors/KeezError';
+import { KeezApiError, KeezError } from './errors/KeezError';
 
 const UNAUTHORIZED_STATUS = 401;
 
@@ -173,6 +176,20 @@ export class KeezApi {
         }
     }
 
+    /** Iterate over a list, but never continue it on the environment `setLive` switched to. */
+    private async *iterateList<TParams extends PaginationParams, TRow>(
+        params: IterateParams<TParams>,
+        getPage: (page: Required<PaginationParams>) => Promise<{ readonly data: ReadonlyArray<TRow> }>
+    ): AsyncGenerator<TRow, void, undefined> {
+        const baseDomain = this.getBaseDomain();
+        yield* iteratePages(params, async page => {
+            if (this.getBaseDomain() !== baseDomain) {
+                throw new KeezError('Cannot continue iterating: setLive switched the environment');
+            }
+            return getPage(page);
+        });
+    }
+
     // ==================== INVOICE METHODS (kept for backward compatibility) ====================
 
     public async getAllInvoices(params?: InvoiceFilterParams) {
@@ -182,6 +199,16 @@ export class KeezApi {
                 filterParams: params,
             })
         );
+    }
+
+    /**
+     * Iterate over all matching invoices, reading them page by page. Records created or deleted in the
+     * meantime move the later pages, so some records can be skipped or returned twice.
+     */
+    public iterateInvoices(
+        params: IterateParams<InvoiceFilterParams> = {}
+    ): AsyncGenerator<ShortInvoiceResponse, void, undefined> {
+        return this.iterateList(params, page => this.getAllInvoices({ ...params, ...page }));
     }
 
     public async getInvoiceByExternalId(invoiceExternalId: string) {
@@ -291,6 +318,14 @@ export class KeezApi {
         );
     }
 
+    /**
+     * Iterate over all matching items, reading them page by page. Records created or deleted in the
+     * meantime move the later pages, so some records can be skipped or returned twice.
+     */
+    public iterateItems(params: IterateParams<ItemFilterParams> = {}): AsyncGenerator<ItemResponse, void, undefined> {
+        return this.iterateList(params, page => this.getAllItems({ ...params, ...page }));
+    }
+
     public async getItemByExternalId(itemId: string): Promise<ItemResponse> {
         return this.request(commonParams =>
             apiGetItemById({
@@ -357,6 +392,11 @@ class InvoiceClient {
         return this.api.getAllInvoices(params);
     }
 
+    /** Iterate over all matching invoices, reading them page by page. See `KeezApi.iterateInvoices`. */
+    iterate(params?: IterateParams<InvoiceFilterParams>): AsyncGenerator<ShortInvoiceResponse, void, undefined> {
+        return this.api.iterateInvoices(params);
+    }
+
     async getById(invoiceExternalId: string) {
         return this.api.getInvoiceByExternalId(invoiceExternalId);
     }
@@ -403,6 +443,11 @@ class ItemClient {
 
     async getAll(params?: ItemFilterParams): Promise<AllItemsResponse> {
         return this.api.getAllItems(params);
+    }
+
+    /** Iterate over all matching items, reading them page by page. See `KeezApi.iterateItems`. */
+    iterate(params?: IterateParams<ItemFilterParams>): AsyncGenerator<ItemResponse, void, undefined> {
+        return this.api.iterateItems(params);
     }
 
     async getById(itemId: string): Promise<ItemResponse> {

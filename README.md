@@ -110,6 +110,7 @@ await keezApi.items.create(item);
 | Flat method | Sub-client method | Parameters | Returns | Description |
 |-------------|-------------------|------------|---------|-------------|
 | `getAllInvoices(params?)` | `invoices.getAll(params?)` | `InvoiceFilterParams?` | `Promise<AllInvoicesResponse>` | Get all invoices with optional filtering |
+| `iterateInvoices(params?)` | `invoices.iterate(params?)` | `IterateParams<InvoiceFilterParams>?` | `AsyncGenerator<ShortInvoiceResponse>` | Iterate over all matching invoices, [page by page](#iterating-over-large-lists) |
 | `getInvoiceByExternalId(id)` | `invoices.getById(id)` | `string` | `Promise<InvoiceResponse>` | Get invoice by external ID |
 | `createInvoice(params)` | `invoices.create(params)` | `InvoiceRequest \| InvoiceRequestV2` | `Promise<string>` | Create invoice, returns external ID |
 | `updateInvoice(id, params)` | `invoices.update(id, params)` | `string, InvoiceRequestV2` | `Promise<void>` | Update an existing invoice |
@@ -126,6 +127,7 @@ await keezApi.items.create(item);
 | Flat method | Sub-client method | Parameters | Returns | Description |
 |-------------|-------------------|------------|---------|-------------|
 | `getAllItems(params?)` | `items.getAll(params?)` | `ItemFilterParams?` | `Promise<AllItemsResponse>` | Get all items with optional filtering |
+| `iterateItems(params?)` | `items.iterate(params?)` | `IterateParams<ItemFilterParams>?` | `AsyncGenerator<ItemResponse>` | Iterate over all matching items, [page by page](#iterating-over-large-lists) |
 | `getItemByExternalId(id)` | `items.getById(id)` | `string` | `Promise<ItemResponse>` | Get item by external ID |
 | `createItem(item)` | `items.create(item)` | `CreateItemRequest` | `Promise<string>` | Create item, returns external ID |
 | `createItemWithId(id, item)` | `items.createWithId(id, item)` | `string, CreateItemRequest` | `Promise<string>` | Create item with your own external ID. **Overwrites an existing item with this ID** |
@@ -233,6 +235,7 @@ import {
     ItemOrderProperty,
     OrderBy,
     PaginationParams,
+    IterateParams,
     SendInvoiceEmailParams,
     // Error classes
     KeezError,
@@ -245,8 +248,8 @@ import {
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `offset` | `number?` | Pagination offset |
-| `count` | `number?` | Number of records to return |
+| `offset` | `number?` | Position of the first record to return, starting at 0 |
+| `count` | `number?` | Number of records to return. Keez returns all of them when it is left out |
 | `status` | `InvoiceStatus?` | Filter by invoice status: `'Valid'`, `'Draft'` or `'Canceled'` |
 | `fromDate` | `number?` | Earliest document date, inclusive (`yyyyMMdd`) |
 | `toDate` | `number?` | Latest document date, inclusive (`yyyyMMdd`) |
@@ -260,8 +263,8 @@ Text filter values cannot contain the separate word `and`, in any letter case: K
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `offset` | `number?` | Pagination offset |
-| `count` | `number?` | Number of records to return |
+| `offset` | `number?` | Position of the first record to return, starting at 0 |
+| `count` | `number?` | Number of records to return. Keez returns all of them when it is left out |
 | `name` | `string?` | Filter by item name |
 | `code` | `string?` | Filter by item code |
 | `categoryExternalId` | `ItemCategory?` | Filter by category |
@@ -684,6 +687,24 @@ const filteredInvoices = await keezApi.getAllInvoices({
     count: 50,
 });
 ```
+
+### Iterating over large lists
+
+`getAllInvoices` and `getAllItems` return every record in one response when `count` is left out, which can be very large on old accounts. `iterate` reads the list page by page instead, and requests a page only when you reach it:
+
+```ts
+for await (const invoice of keezApi.invoices.iterate({
+    status: 'Valid',
+    order: [{ property: 'documentDate', direction: 'DESC' }],
+    pageSize: 50,
+})) {
+    console.log(`${invoice.series}-${invoice.number}`);
+}
+```
+
+- It takes the same filters as the list call, with `pageSize` (default 100) in place of `count`. `offset` sets where to start.
+- Pages are read by position, so records created or deleted in the meantime can make it skip or repeat some. Collect the records first if you delete them or change what you filter or sort by.
+- If `setLive` switches the environment while iterating, the next page throws a `KeezError`.
 
 ### Getting invoice by ID
 

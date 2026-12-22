@@ -128,4 +128,20 @@ describe('List filters on Keez staging', () => {
 
         expect(result.data.map(invoice => invoice.documentDate)).toEqual(newest);
     }, 60_000);
+
+    it.each(['invoices', 'items'] as const)(
+        'iterates over the same %s as one unbounded call',
+        async resource => {
+            const expected = resource === 'invoices' ? invoices : items;
+            // Small enough for several pages, but at most about ten requests
+            const pageSize = Math.max(1, Math.ceil(expected.length / 10));
+
+            const iterated: { externalId?: string }[] = [];
+            for await (const row of keezApi[resource].iterate({ pageSize })) iterated.push(row);
+
+            expect(expected.length).toBeGreaterThan(1);
+            expect(ids(iterated)).toEqual(ids(expected));
+        },
+        60_000
+    );
 });
