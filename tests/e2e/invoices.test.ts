@@ -5,7 +5,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { getCurrentDateNumber } from '@/helpers/currentDate';
 import { expectRecordedShape } from './support/contract';
 import { readDocsExample, toInvoiceRequest } from './support/docsExample';
-import { fetchRaw, keezApi, runId } from './support/staging';
+import { cleanUp, expectOnlyRecord, fetchRawList, fetchRawRecord, keezApi, runId } from './support/staging';
 
 // Keez delivers this email. example.com is reserved (RFC 2606), so by default nobody receives it.
 const EMAIL_TO = process.env.KEEZ_STAGING_EMAIL_TO || 'keez-node-contract@example.com';
@@ -65,13 +65,11 @@ describe('Invoices on Keez staging', () => {
     });
 
     afterAll(async () => {
-        for (const invoiceId of openInvoices) {
+        await cleanUp([
             // Only drafts can be deleted, and only validated invoices can be canceled
-            await keezApi.deleteInvoice(invoiceId).catch(() => keezApi.cancelInvoice(invoiceId));
-        }
-        if (itemId) {
-            await keezApi.patchItem(itemId, { isActive: false });
-        }
+            ...[...openInvoices].map(id => () => keezApi.deleteInvoice(id).catch(() => keezApi.cancelInvoice(id))),
+            ...(itemId ? [() => keezApi.patchItem(itemId, { isActive: false })] : []),
+        ]);
     });
 
     describe('a RON invoice', () => {
@@ -94,7 +92,7 @@ describe('Invoices on Keez staging', () => {
         });
 
         it('has the recorded fields', async () => {
-            const raw = await fetchRaw(`invoices/${invoiceId}`);
+            const raw = await fetchRawRecord('invoices', invoiceId);
 
             expectRecordedShape('invoice-ron', raw, sentValues(invoiceId, series));
         });
@@ -137,8 +135,9 @@ describe('Invoices on Keez staging', () => {
         it('is the only invoice listed for its series', async () => {
             const { data } = await keezApi.getAllInvoices({ series, status: 'Valid' });
 
+            expectOnlyRecord(data, invoiceId);
             expect(data).toMatchObject([{ externalId: invoiceId, series, grossAmount: 181.5 }]);
-            const raw = await fetchRaw(`invoices?filter=${encodeURIComponent(`series:${series}`)}`);
+            const raw = await fetchRawList('invoices', `series:${series}`, invoiceId);
             expectRecordedShape('invoice-list', raw, sentValues(invoiceId, series));
         });
 
@@ -183,7 +182,7 @@ describe('Invoices on Keez staging', () => {
         });
 
         it('has the recorded fields', async () => {
-            const raw = await fetchRaw(`invoices/${invoiceId}`);
+            const raw = await fetchRawRecord('invoices', invoiceId);
 
             expectRecordedShape('invoice-eur', raw, sentValues(invoiceId, series));
         });
@@ -213,7 +212,7 @@ describe('Invoices on Keez staging', () => {
         });
 
         it('has the recorded fields', async () => {
-            const raw = await fetchRaw(`invoices/${invoiceId}`);
+            const raw = await fetchRawRecord('invoices', invoiceId);
 
             expectRecordedShape('invoice-discount', raw, sentValues(invoiceId, series));
         });

@@ -2,7 +2,7 @@ import { ItemCategory } from '@/config/itemCategory';
 import { MeasureUnit } from '@/config/measureUnit';
 import { CreateItemRequest } from '@/dto/items';
 import { expectRecordedShape } from './support/contract';
-import { fetchRaw, keezApi, runId } from './support/staging';
+import { expectOnlyRecord, fetchRawList, fetchRawRecord, keezApi, runId } from './support/staging';
 
 // Keez has no call that deletes an item, so the suite deactivates its items instead.
 describe('Items on Keez staging', () => {
@@ -46,9 +46,9 @@ describe('Items on Keez staging', () => {
             [`CT_${runId}`, 'CT_ITEM'],
         ]);
 
-        expectRecordedShape('item', await fetchRaw(`items/${itemId}`), sentValues);
-        const filter = encodeURIComponent(`code[eq]:${newItem.code}`);
-        expectRecordedShape('item-list', await fetchRaw(`items?filter=${filter}`), sentValues);
+        expectRecordedShape('item', await fetchRawRecord('items', itemId), sentValues);
+        const list = await fetchRawList('items', `code[eq]:${newItem.code}`, itemId);
+        expectRecordedShape('item-list', list, sentValues);
     });
 
     it('patches only the given field', async () => {
@@ -67,7 +67,8 @@ describe('Items on Keez staging', () => {
         const byCode = await keezApi.getAllItems({ code: replacement.code });
         const byOldCode = await keezApi.getAllItems({ code: newItem.code });
 
-        expect(byCode.data.map(item => item.externalId)).toEqual([itemId]);
-        expect(byOldCode.data).toHaveLength(0);
+        expectOnlyRecord(byCode.data, itemId);
+        // Only the count: a failure must not print the items of the account
+        expect(byOldCode.data.length).toBe(0);
     });
 });
