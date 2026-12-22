@@ -1,9 +1,10 @@
 import axios, { AxiosInstance } from 'axios';
-import { AllItemsResponse, ItemFilterParams, ItemResponse } from '@/dto/items';
+import { AllItemsResponse, ItemFilterParams } from '@/dto/items';
 import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { toItemResponse } from './itemMapper';
 
 interface GetAllItemsParams {
     readonly baseDomain: string;
@@ -15,27 +16,13 @@ interface GetAllItemsParams {
     readonly logger?: KeezLogger;
 }
 
-interface ApiItemResponse {
-    externalId: string;
-    itemName: string;
-    itemCode: string;
-    itemDescription: string;
-    measureUnitId: number;
-    measureUnitName: string;
-    unitPrice: number;
-    vatPercent: number;
-    vatCategoryCode: string;
-    vatExemptionReason: string;
-    isActive: boolean;
-    createdAt: number;
-    updatedAt: number;
-}
-
-interface ApiAllItemsResponse {
-    first: number;
-    last: number;
-    recordsCount: number;
-    data: ApiItemResponse[];
+/** Builds a Keez filter expression: `{property}[{operator}]:{value}` terms joined by AND */
+function buildFilter(params: ItemFilterParams): string {
+    const { name, code, categoryExternalId, currencyCode, isActive } = params;
+    return Object.entries({ name, code, categoryExternalId, currencyCode, isActive })
+        .filter(([, value]) => value !== undefined && value !== '')
+        .map(([property, value]) => `${property}[eq]:${value}`)
+        .join(' AND ');
 }
 
 export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItemsResponse> {
@@ -51,14 +38,9 @@ export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItem
         if (params.filterParams.count !== undefined) {
             queryParams.append('count', params.filterParams.count.toString());
         }
-        if (params.filterParams.itemName) {
-            queryParams.append('itemName', params.filterParams.itemName);
-        }
-        if (params.filterParams.itemCode) {
-            queryParams.append('itemCode', params.filterParams.itemCode);
-        }
-        if (params.filterParams.isActive !== undefined) {
-            queryParams.append('isActive', params.filterParams.isActive.toString());
+        const filter = buildFilter(params.filterParams);
+        if (filter) {
+            queryParams.append('filter', filter);
         }
         const queryString = queryParams.toString();
         if (queryString) {
@@ -67,7 +49,7 @@ export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItem
     }
 
     try {
-        const response = await client.get<ApiAllItemsResponse>(url, {
+        const response = await client.get<AllItemsResponse>(url, {
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
             },
@@ -75,27 +57,11 @@ export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItem
         });
 
         const responseObject = response.data;
-        const allItems: ItemResponse[] = responseObject.data.map(item => ({
-            externalId: item.externalId,
-            itemName: item.itemName,
-            itemCode: item.itemCode,
-            itemDescription: item.itemDescription,
-            measureUnitId: item.measureUnitId,
-            measureUnitName: item.measureUnitName,
-            unitPrice: item.unitPrice,
-            vatPercent: item.vatPercent,
-            vatCategoryCode: item.vatCategoryCode,
-            vatExemptionReason: item.vatExemptionReason,
-            isActive: item.isActive,
-            createdAt: item.createdAt,
-            updatedAt: item.updatedAt,
-        }));
-
         return {
             first: responseObject.first,
             last: responseObject.last,
             recordsCount: responseObject.recordsCount,
-            data: allItems,
+            data: responseObject.data.map(toItemResponse),
         };
     } catch (error) {
         if (axios.isAxiosError(error)) {

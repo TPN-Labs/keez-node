@@ -1,6 +1,5 @@
 import nock from 'nock';
 import { KeezApi } from '@/keezApi';
-import { MeasureUnit } from '@/config/measureUnit';
 
 describe('Filter Parameters Tests', () => {
     let keezApi: KeezApi;
@@ -140,178 +139,51 @@ describe('Filter Parameters Tests', () => {
             data: [
                 {
                     externalId: 'item-1',
-                    itemName: 'Test Item',
-                    itemCode: 'TI001',
-                    itemDescription: 'Test description',
-                    measureUnitId: 1,
-                    measureUnitName: 'Bucata',
-                    unitPrice: 100,
-                    vatPercent: 19,
-                    vatCategoryCode: 'S',
-                    vatExemptionReason: '',
+                    name: 'Test Item',
+                    code: 'TI001',
+                    categoryExternalId: 'MISCSRV',
+                    currencyCode: 'RON',
                     isActive: true,
-                    createdAt: 1700000000000,
-                    updatedAt: 1700000000000,
                 },
             ],
         };
 
-        it('should filter items by itemName', async () => {
+        // Keez takes a single `filter` expression: {property}[{operator}]:{value} [AND ...]
+        it.each([
+            [{ name: 'Test Item' }, 'name[eq]:Test Item'],
+            [{ code: 'TI001' }, 'code[eq]:TI001'],
+            [{ currencyCode: 'RON' }, 'currencyCode[eq]:RON'],
+            [{ categoryExternalId: 'MISCSRV' as const }, 'categoryExternalId[eq]:MISCSRV'],
+            [{ isActive: true }, 'isActive[eq]:true'],
+            [{ isActive: false }, 'isActive[eq]:false'],
+        ])('should translate %j into a Keez filter expression', async (params, filter) => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/items`)
-                .query({ itemName: 'Test Item' })
+                .query({ filter })
                 .reply(200, mockItemsResponse);
 
-            const result = await keezApi.getAllItems({ itemName: 'Test Item' });
+            const result = await keezApi.getAllItems(params);
             expect(result.data).toHaveLength(1);
         });
 
-        it('should filter items by itemCode', async () => {
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/items`)
-                .query({ itemCode: 'TI001' })
-                .reply(200, mockItemsResponse);
-
-            const result = await keezApi.getAllItems({ itemCode: 'TI001' });
-            expect(result.data).toHaveLength(1);
-        });
-
-        it('should filter items by isActive', async () => {
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/items`)
-                .query({ isActive: 'true' })
-                .reply(200, mockItemsResponse);
-
-            const result = await keezApi.getAllItems({ isActive: true });
-            expect(result.data).toHaveLength(1);
-        });
-
-        it('should filter inactive items', async () => {
-            const inactiveItemsResponse = {
-                ...mockItemsResponse,
-                data: [{ ...mockItemsResponse.data[0], isActive: false }],
-            };
-
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/items`)
-                .query({ isActive: 'false' })
-                .reply(200, inactiveItemsResponse);
-
-            const result = await keezApi.getAllItems({ isActive: false });
-            expect(result.data).toHaveLength(1);
-            expect(result.data[0].isActive).toBe(false);
-        });
-
-        it('should combine multiple item filters', async () => {
+        it('should join multiple item filters with AND and keep pagination separate', async () => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/items`)
                 .query({
-                    itemName: 'Test Item',
-                    itemCode: 'TI001',
-                    isActive: 'true',
                     offset: '0',
                     count: '10',
+                    filter: 'name[eq]:Test Item AND code[eq]:TI001 AND isActive[eq]:true',
                 })
                 .reply(200, mockItemsResponse);
 
             const result = await keezApi.getAllItems({
-                itemName: 'Test Item',
-                itemCode: 'TI001',
+                name: 'Test Item',
+                code: 'TI001',
                 isActive: true,
                 offset: 0,
                 count: 10,
             });
             expect(result.data).toHaveLength(1);
-        });
-    });
-
-    describe('Patch Item with Multiple Fields', () => {
-        it('should patch item with all optional fields', async () => {
-            nock(baseDomain)
-                .patch(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
-
-            await expect(
-                keezApi.patchItem('item-123', {
-                    itemName: 'Updated Name',
-                    itemCode: 'NEW001',
-                    itemDescription: 'Updated description',
-                    measureUnitId: MeasureUnit.KILOGRAM,
-                    unitPrice: 200,
-                    vatPercent: 9,
-                    vatCategoryCode: 'R',
-                    vatExemptionReason: 'None',
-                    isActive: false,
-                })
-            ).resolves.toBeUndefined();
-        });
-
-        it('should patch item with only itemName', async () => {
-            nock(baseDomain)
-                .patch(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
-
-            await expect(keezApi.patchItem('item-123', { itemName: 'New Name' })).resolves.toBeUndefined();
-        });
-
-        it('should patch item with only itemCode', async () => {
-            nock(baseDomain)
-                .patch(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
-
-            await expect(keezApi.patchItem('item-123', { itemCode: 'CODE001' })).resolves.toBeUndefined();
-        });
-
-        it('should patch item with itemDescription', async () => {
-            nock(baseDomain)
-                .patch(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
-
-            await expect(
-                keezApi.patchItem('item-123', { itemDescription: 'New description' })
-            ).resolves.toBeUndefined();
-        });
-
-        it('should patch item with measureUnitId', async () => {
-            nock(baseDomain)
-                .patch(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
-
-            await expect(keezApi.patchItem('item-123', { measureUnitId: MeasureUnit.LITER })).resolves.toBeUndefined();
-        });
-
-        it('should patch item with vatPercent', async () => {
-            nock(baseDomain)
-                .patch(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
-
-            await expect(keezApi.patchItem('item-123', { vatPercent: 5 })).resolves.toBeUndefined();
-        });
-
-        it('should patch item with vatCategoryCode', async () => {
-            nock(baseDomain)
-                .patch(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
-
-            await expect(keezApi.patchItem('item-123', { vatCategoryCode: 'E' })).resolves.toBeUndefined();
-        });
-
-        it('should patch item with vatExemptionReason', async () => {
-            nock(baseDomain)
-                .patch(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
-
-            await expect(
-                keezApi.patchItem('item-123', { vatExemptionReason: 'Exempt for reason' })
-            ).resolves.toBeUndefined();
-        });
-
-        it('should patch item with isActive', async () => {
-            nock(baseDomain)
-                .patch(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
-
-            await expect(keezApi.patchItem('item-123', { isActive: false })).resolves.toBeUndefined();
         });
     });
 });

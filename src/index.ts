@@ -4,6 +4,7 @@ export { KeezError, KeezAuthError, KeezApiError } from './errors/KeezError';
 // Config
 export { PaymentType } from './config/paymentType';
 export { MeasureUnit } from './config/measureUnit';
+export { ItemCategory } from './config/itemCategory';
 export { KeezConstructor } from './config/constructorParam';
 
 // Logger

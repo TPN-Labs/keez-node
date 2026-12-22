@@ -1,15 +1,17 @@
+import { ItemCategory } from '@/config/itemCategory';
+
+/** Keez item model: https://app.keez.ro/help/api/data_models_item.html */
 export interface ItemResponse {
     readonly externalId: string;
-    readonly itemName: string;
-    readonly itemCode: string;
-    readonly itemDescription: string;
-    readonly measureUnitId: number;
-    readonly measureUnitName: string;
-    readonly unitPrice: number;
-    readonly vatPercent: number;
-    readonly vatCategoryCode: string;
-    readonly vatExemptionReason: string;
+    readonly name: string;
+    readonly code?: string;
+    readonly categoryExternalId: ItemCategory;
+    readonly currencyCode: string;
     readonly isActive: boolean;
-    readonly createdAt: number;
-    readonly updatedAt: number;
+    readonly measureUnitId?: number;
+    /** Read-only: price from the last invoice that used this item */
+    readonly lastPrice?: number;
+    readonly hasExcise?: boolean;
+    readonly exciseValue?: number;
+    readonly isStockable?: boolean;
 }

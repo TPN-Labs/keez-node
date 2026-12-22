@@ -4,6 +4,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { toItemBody } from './itemMapper';
 
 interface CreateItemParams {
     readonly baseDomain: string;
@@ -24,26 +25,24 @@ export async function apiCreateItem(params: CreateItemParams): Promise<string> {
     const client = params.httpClient ?? axios;
     const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items`;
 
-    const body = {
-        itemName: params.item.itemName,
-        itemCode: params.item.itemCode,
-        itemDescription: params.item.itemDescription,
-        measureUnitId: params.item.measureUnitId,
-        unitPrice: params.item.unitPrice,
-        vatPercent: params.item.vatPercent,
-        vatCategoryCode: params.item.vatCategoryCode,
-        vatExemptionReason: params.item.vatExemptionReason,
-        isActive: params.item.isActive ?? true,
-    };
+    const body = toItemBody({ ...params.item, isActive: params.item.isActive ?? true });
 
     try {
-        const response = await client.post<CreateItemResponse>(url, body, {
+        const config = {
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
                 'Content-Type': 'application/json',
             },
             timeout: HTTP_REQUEST_TIMEOUT_MS,
-        });
+        };
+
+        // Keez only accepts a caller-chosen ID through PUT, which does not echo it back
+        if (params.item.externalId) {
+            await client.put(`${url}/${encodeURIComponent(params.item.externalId)}`, body, config);
+            return params.item.externalId;
+        }
+
+        const response = await client.post<CreateItemResponse>(url, body, config);
 
         return response.data.externalId;
     } catch (error) {

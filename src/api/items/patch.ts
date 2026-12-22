@@ -4,6 +4,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { toItemBody } from './itemMapper';
 
 interface PatchItemParams {
     readonly baseDomain: string;
@@ -21,19 +22,10 @@ export async function apiPatchItem(params: PatchItemParams): Promise<void> {
     const client = params.httpClient ?? axios;
     const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${params.itemId}`;
 
-    const patchBody: Record<string, unknown> = {};
-    if (params.item.itemName !== undefined) patchBody.itemName = params.item.itemName;
-    if (params.item.itemCode !== undefined) patchBody.itemCode = params.item.itemCode;
-    if (params.item.itemDescription !== undefined) patchBody.itemDescription = params.item.itemDescription;
-    if (params.item.measureUnitId !== undefined) patchBody.measureUnitId = params.item.measureUnitId;
-    if (params.item.unitPrice !== undefined) patchBody.unitPrice = params.item.unitPrice;
-    if (params.item.vatPercent !== undefined) patchBody.vatPercent = params.item.vatPercent;
-    if (params.item.vatCategoryCode !== undefined) patchBody.vatCategoryCode = params.item.vatCategoryCode;
-    if (params.item.vatExemptionReason !== undefined) patchBody.vatExemptionReason = params.item.vatExemptionReason;
-    if (params.item.isActive !== undefined) patchBody.isActive = params.item.isActive;
+    const body = toItemBody(params.item);
 
     try {
-        await client.patch(url, patchBody, {
+        await client.patch(url, body, {
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
                 'Content-Type': 'application/json',
