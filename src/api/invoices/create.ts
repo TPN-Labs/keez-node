@@ -3,15 +3,11 @@ import { InvoiceRequest } from '@/dto/createInvoiceRequest';
 import { InvoiceRequestV2 } from '@/dto/invoices';
 import { buildV2Body } from '@/api/invoices/buildV2Body';
 import { KeezApiError } from '@/errors/KeezError';
-import {
-    HTTP_REQUEST_TIMEOUT_MS,
-    DATE_PAD_LENGTH,
-    MONTH_INDEX_OFFSET,
-    DECIMAL_RADIX,
-    DEFAULT_INVOICE_QUANTITY,
-} from '@/config/constants';
+import { HTTP_REQUEST_TIMEOUT_MS, DEFAULT_INVOICE_QUANTITY } from '@/config/constants';
 import { MeasureUnit } from '@/config/measureUnit';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
+import { getCurrentDateNumber } from '@/helpers/currentDate';
+import { buildV1CurrencyFields } from '@/helpers/invoiceCurrency';
 import { safeStringify } from '@/helpers/safeStringify';
 
 interface CreateInvoiceParams {
@@ -24,41 +20,32 @@ interface CreateInvoiceParams {
     readonly logger?: KeezLogger;
 }
 
-function getCurrentDateNumber(): number {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + MONTH_INDEX_OFFSET).padStart(DATE_PAD_LENGTH, '0');
-    const day = String(now.getDate()).padStart(DATE_PAD_LENGTH, '0');
-    return parseInt(`${year}${month}${day}`, DECIMAL_RADIX);
-}
-
 function isV2Invoice(invoice: InvoiceRequest | InvoiceRequestV2): invoice is InvoiceRequestV2 {
     return 'items' in invoice && Array.isArray((invoice as InvoiceRequestV2).items);
 }
 
 function buildV1Body(inv: InvoiceRequest) {
     const currentDate = getCurrentDateNumber();
+    const documentDate = inv.documentDate ?? currentDate;
     const exciseAmount = inv.exciseAmount ?? 0;
-    const unitPriceCurrency = inv.unitPriceCurrency ?? inv.unitPrice;
+    const currencyFields = buildV1CurrencyFields(inv);
 
     return {
         series: inv.series,
-        documentDate: inv.documentDate ?? currentDate,
-        dueDate: inv.dueDate ?? currentDate,
+        documentDate,
+        // Keez refuses a due date before the document date.
+        dueDate: inv.dueDate ?? Math.max(documentDate, currentDate),
         vatOnCollection: inv.vatOnCollection ?? false,
         currencyCode: inv.currencyCode,
+        referenceCurrencyCode: inv.referenceCurrencyCode || undefined,
+        exchangeRate: inv.exchangeRate,
         originalNetAmount: inv.originalNetAmount,
-        originalNetAmountCurrency: inv.originalNetAmount,
         originalVatAmount: inv.originalVatAmount,
-        originalVatAmountCurrency: inv.originalVatAmount,
         netAmount: inv.netAmount,
-        netAmountCurrency: inv.netAmount,
         vatAmount: inv.vatAmount,
-        vatAmountCurrency: inv.vatAmount,
         grossAmount: inv.grossAmount,
-        grossAmountCurrency: inv.grossAmount,
         exciseAmount: exciseAmount,
-        exciseAmountCurrency: exciseAmount,
+        ...currencyFields.header,
         paymentTypeId: inv.paymentType,
         partner: {
             isLegalPerson: inv.partner.isLegalPerson,
@@ -77,20 +64,14 @@ function buildV1Body(inv: InvoiceRequest) {
                 measureUnitId: inv.measureUnitId ?? MeasureUnit.PIECE,
                 quantity: inv.quantity ?? DEFAULT_INVOICE_QUANTITY,
                 unitPrice: inv.unitPrice,
-                unitPriceCurrency: unitPriceCurrency,
                 vatPercent: inv.vatPercent,
                 originalNetAmount: inv.originalNetAmount,
-                originalNetAmountCurrency: inv.originalNetAmount,
                 originalVatAmount: inv.originalVatAmount,
-                originalVatAmountCurrency: inv.originalVatAmount,
                 netAmount: inv.netAmount,
-                netAmountCurrency: inv.netAmount,
                 vatAmount: inv.vatAmount,
-                vatAmountCurrency: inv.vatAmount,
                 grossAmount: inv.grossAmount,
-                grossAmountCurrency: inv.grossAmount,
                 exciseAmount: exciseAmount,
-                exciseAmountCurrency: exciseAmount,
+                ...currencyFields.line,
             },
         ],
     };
