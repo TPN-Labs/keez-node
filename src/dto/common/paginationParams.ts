@@ -11,4 +11,6 @@ export type IterateParams<TParams extends PaginationParams> = Omit<TParams, 'cou
     readonly offset?: number;
     /** Number of records to request at a time. Defaults to 100. */
     readonly pageSize?: number;
+    /** Not supported: iterating always reads the whole list. Stop the loop to read less. */
+    readonly count?: never;
 };

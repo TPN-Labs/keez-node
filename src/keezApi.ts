@@ -33,7 +33,8 @@ import {
     UpdateItemRequest,
 } from './dto/items';
 import { buildRecipients } from './helpers/buildRecipients';
-import { iteratePages } from './helpers/iteratePages';
+import { copyInvoiceFilters, copyItemFilters } from './helpers/copyFilters';
+import { iteratePages, PageOptions } from './helpers/iteratePages';
 import { KeezLogger, noopLogger } from './helpers/keezLogger';
 import { createHttpClient } from './http/createHttpClient';
 import { KeezApiError, KeezError } from './errors/KeezError';
@@ -176,13 +177,16 @@ export class KeezApi {
         }
     }
 
-    /** Iterate over a list, but never continue it on the environment `setLive` switched to. */
-    private async *iterateList<TParams extends PaginationParams, TRow>(
-        params: IterateParams<TParams>,
+    /**
+     * Iterate over a list, but never on an environment `setLive` switched to after this call.
+     * Not a generator itself: its body would only run, and read these values, at the first row.
+     */
+    private iterateList<TRow>(
+        { offset, count, pageSize }: PageOptions,
         getPage: (page: Required<PaginationParams>) => Promise<{ readonly data: ReadonlyArray<TRow> }>
     ): AsyncGenerator<TRow, void, undefined> {
         const baseDomain = this.getBaseDomain();
-        yield* iteratePages(params, async page => {
+        return iteratePages({ offset, count, pageSize }, async page => {
             if (this.getBaseDomain() !== baseDomain) {
                 throw new KeezError('Cannot continue iterating: setLive switched the environment');
             }
@@ -208,7 +212,8 @@ export class KeezApi {
     public iterateInvoices(
         params: IterateParams<InvoiceFilterParams> = {}
     ): AsyncGenerator<ShortInvoiceResponse, void, undefined> {
-        return this.iterateList(params, page => this.getAllInvoices({ ...params, ...page }));
+        const filters = copyInvoiceFilters(params);
+        return this.iterateList(params, page => this.getAllInvoices({ ...filters, ...page }));
     }
 
     public async getInvoiceByExternalId(invoiceExternalId: string) {
@@ -323,7 +328,8 @@ export class KeezApi {
      * meantime move the later pages, so some records can be skipped or returned twice.
      */
     public iterateItems(params: IterateParams<ItemFilterParams> = {}): AsyncGenerator<ItemResponse, void, undefined> {
-        return this.iterateList(params, page => this.getAllItems({ ...params, ...page }));
+        const filters = copyItemFilters(params);
+        return this.iterateList(params, page => this.getAllItems({ ...filters, ...page }));
     }
 
     public async getItemByExternalId(itemId: string): Promise<ItemResponse> {

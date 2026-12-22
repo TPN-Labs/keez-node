@@ -1,5 +1,13 @@
 import nock from 'nock';
-import { IterateParams, InvoiceFilterParams, KeezApi, KeezApiError, KeezError } from '@/index';
+import {
+    InvoiceFilterParams,
+    ItemCategory,
+    ItemFilterParams,
+    IterateParams,
+    KeezApi,
+    KeezApiError,
+    KeezError,
+} from '@/index';
 
 const stagingDomain = 'https://staging.keez.ro';
 const listPath = (resource: string) => `/api/v1.0/public-api/test-client-eid/${resource}`;
@@ -118,6 +126,16 @@ describe('Iterating over lists', () => {
             expect(queries).toHaveLength(0);
         });
 
+        it.each([-1, 1.5, NaN, Infinity, '10'])('rejects an offset of %p without a request', async offset => {
+            serve(resource, makeRows(1));
+
+            const error = await iterate({ offset: offset as number }).catch(e => e);
+
+            expect(error).toBeInstanceOf(KeezError);
+            expect(error.message).toBe(`Invalid "offset": expected a non-negative integer, got ${offset}`);
+            expect(queries).toHaveLength(0);
+        });
+
         it('throws when a later page fails', async () => {
             nock(stagingDomain)
                 .get(listPath(resource))
@@ -142,6 +160,24 @@ describe('Iterating over lists', () => {
             await expect(run()).rejects.toThrow('Cannot continue iterating: setLive switched the environment');
             expect(seen).toEqual(['row-0', 'row-1']);
         });
+
+        it('refuses to start on another environment than it was created on', async () => {
+            const rows = keezApi[resource].iterate();
+            keezApi.setLive(true);
+
+            await expect(rows.next()).rejects.toThrow('Cannot continue iterating: setLive switched the environment');
+        });
+    });
+
+    it.each(['invoices', 'items'] as const)('keeps the %s filters it was called with', async resource => {
+        serve(resource, makeRows(3));
+        const params = { pageSize: 2, order: [{ property: 'currencyCode' as const }] };
+
+        const rows = keezApi[resource].iterate(params);
+        params.order = [];
+        await collect<{ externalId: string }>(rows);
+
+        expect(queries.map(query => query.order)).toEqual(['currencyCode ASC', 'currencyCode ASC']);
     });
 
     it('sends the invoice filters and order with every page', async () => {
@@ -174,9 +210,61 @@ describe('Iterating over lists', () => {
         ]);
     });
 
-    it('does not accept count, which pageSize replaces', () => {
-        // @ts-expect-error `count` would be ambiguous next to `pageSize`
-        const params: IterateParams<InvoiceFilterParams> = { count: 5 };
-        expect(params).toBeDefined();
+    it.each(['invoices', 'items'] as const)('rejects count for %s instead of ignoring it', async resource => {
+        const listParams: InvoiceFilterParams & ItemFilterParams = { count: 5 };
+        // @ts-expect-error the type has to refuse `count` in a variable too, not only in an object literal
+        const params: IterateParams<InvoiceFilterParams & ItemFilterParams> = listParams;
+        serve(resource, makeRows(1));
+
+        await expect(collect<{ externalId: string }>(keezApi[resource].iterate(params))).rejects.toThrow(
+            'Invalid "count": use "pageSize" to set how many records each request reads'
+        );
+        expect(queries).toHaveLength(0);
+    });
+
+    it('applies filters that are getters of a class, as the list calls do', async () => {
+        class Filters {
+            get status() {
+                return 'Draft' as const;
+            }
+            get isActive() {
+                return true;
+            }
+        }
+        serve('invoices', makeRows(1));
+        serve('items', makeRows(1));
+
+        await collect(keezApi.iterateInvoices(new Filters()));
+        await collect(keezApi.iterateItems(new Filters()));
+
+        expect(queries.map(query => query.filter)).toEqual(['status:Draft', 'isActive[eq]:true']);
+    });
+
+    it('sends every filter the list calls support', async () => {
+        const invoiceFilters = {
+            status: 'Valid',
+            fromDate: 20260101,
+            toDate: 20261231,
+            series: 'INV',
+            partnerName: 'Test',
+        } as const;
+        const itemFilters = {
+            name: 'Widget',
+            code: 'WDG',
+            categoryExternalId: ItemCategory.MISCSRV,
+            currencyCode: 'RON',
+            isActive: false,
+        };
+        serve('invoices', []);
+        serve('items', []);
+
+        await keezApi.getAllInvoices(invoiceFilters);
+        await collect(keezApi.iterateInvoices(invoiceFilters));
+        await keezApi.getAllItems(itemFilters);
+        await collect(keezApi.iterateItems(itemFilters));
+
+        const [listInvoices, iterateInvoices, listItems, iterateItems] = queries.map(query => query.filter);
+        expect(iterateInvoices).toBe(listInvoices);
+        expect(iterateItems).toBe(listItems);
     });
 });

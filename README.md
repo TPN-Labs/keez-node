@@ -695,16 +695,17 @@ const filteredInvoices = await keezApi.getAllInvoices({
 ```ts
 for await (const invoice of keezApi.invoices.iterate({
     status: 'Valid',
-    order: [{ property: 'documentDate', direction: 'DESC' }],
+    order: [{ property: 'documentDate', direction: 'DESC' }, { property: 'series' }, { property: 'number' }],
     pageSize: 50,
 })) {
     console.log(`${invoice.series}-${invoice.number}`);
 }
 ```
 
-- It takes the same filters as the list call, with `pageSize` (default 100) in place of `count`. `offset` sets where to start.
+- It takes the same filters as the list call, with `pageSize` (default 100) in place of `count`, which throws a `KeezError`. `offset` sets where to start.
+- Every page is a separate request, and Keez does not document how it sorts records with equal values. End `order` with properties that together are unique, such as `series` and `number`, so that no record moves to another page.
 - Pages are read by position, so records created or deleted in the meantime can make it skip or repeat some. Collect the records first if you delete them or change what you filter or sort by.
-- If `setLive` switches the environment while iterating, the next page throws a `KeezError`.
+- If `setLive` switches the environment after `iterate` was called, the next page throws a `KeezError`.
 
 ### Getting invoice by ID
 
