@@ -40,6 +40,20 @@ export const isKeezError = (error: unknown): boolean => error instanceof KeezErr
 new KeezApi({ applicationId: 1, clientEid: 'client', secret: 'secret', live: false });
 `;
 
+// index.d.mts lists its exports by hand too. Importing every name that the CommonJS
+// declarations export makes a missing one a type error, also for types.
+const declarations = readFileSync(join(root, 'dist/types/src/index.d.ts'), 'utf8');
+const exportedNames = [...declarations.matchAll(/^export (?:type )?\{([^}]*)\}/gm)].flatMap(([, names]) =>
+    names
+        .split(',')
+        .map(name => name.trim())
+        .filter(Boolean)
+);
+if (!exportedNames.includes('KeezApi') || /^export (?!(?:type )?\{)/m.test(declarations)) {
+    throw new Error('Cannot read the exported names from dist/types/src/index.d.ts');
+}
+const allNamesCheck = `import type { ${exportedNames.join(', ')} } from 'keez-invoicing';\n`;
+
 try {
     const files = {
         'package.json': JSON.stringify({ name: 'keez-smoke', private: true }),
@@ -55,6 +69,7 @@ if (missing.length) throw new Error('Not exported by index.mjs: ' + missing.join
 `,
         'consumer.cts': typeCheck,
         'consumer.mts': typeCheck,
+        'all-names.mts': allNamesCheck,
         'tsconfig.json': JSON.stringify({
             compilerOptions: {
                 module: 'nodenext',
@@ -64,7 +79,7 @@ if (missing.length) throw new Error('Not exported by index.mjs: ' + missing.join
                 skipLibCheck: false,
                 types: ['node'],
             },
-            files: ['consumer.cts', 'consumer.mts'],
+            files: ['consumer.cts', 'consumer.mts', 'all-names.mts'],
         }),
     };
     for (const [name, content] of Object.entries(files)) {
