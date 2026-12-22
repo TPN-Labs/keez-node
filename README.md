@@ -89,6 +89,8 @@ The authentication request is a POST, but it is safe to repeat, so it is retried
 
 HTTP 500 is never retried, for any method and regardless of `retryNonIdempotentRequests`: Keez uses it to report validation errors, such as an item name already in use, so the error is thrown after a single request.
 
+If Keez answers with HTTP 401, for example because the token was revoked before it expired, the SDK requests a new token and repeats the call once, for any method and regardless of `maxRetries`. A second 401 is thrown as a `KeezApiError`. If the new token cannot be obtained, a `KeezAuthError` is thrown.
+
 ## API Reference
 
 The SDK provides two equivalent ways to call any method:
