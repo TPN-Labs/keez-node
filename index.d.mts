@@ -12,7 +12,7 @@ export { KeezRequestOptions } from './dist/types/src/config/requestOptions.js';
 export { KeezLogger, noopLogger } from './dist/types/src/helpers/keezLogger.js';
 
 // Common DTOs
-export { PaginationParams, OrderBy } from './dist/types/src/dto/common/index.js';
+export { PaginationParams, IterateParams, OrderBy } from './dist/types/src/dto/common/index.js';
 
 // Invoice DTOs
 export { InvoiceRequest, InvoiceDetail, Partner, LegalPartner, NaturalPartner, PartnerReference } from './dist/types/src/dto/createInvoiceRequest.js';

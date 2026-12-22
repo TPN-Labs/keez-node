@@ -67,6 +67,10 @@ const calls: [string, (api: KeezApi, options: KeezRequestOptions) => Promise<unk
     ['items.patch', (api, options) => api.items.patch('id', { name: 'New' }, options)],
     ['downloadInvoicePdfFile', (api, options) => api.downloadInvoicePdfFile('id', options)],
     ['invoices.downloadPdfFile', (api, options) => api.invoices.downloadPdfFile('id', options)],
+    ['iterateInvoices', (api, options) => api.iterateInvoices(undefined, options).next()],
+    ['iterateItems', (api, options) => api.iterateItems(undefined, options).next()],
+    ['invoices.iterate', (api, options) => api.invoices.iterate(undefined, options).next()],
+    ['items.iterate', (api, options) => api.items.iterate(undefined, options).next()],
     ['getMeasureUnits', (api, options) => api.getMeasureUnits(options)],
     ['getPaymentTypes', (api, options) => api.getPaymentTypes(options)],
     ['nomenclature.measureUnits', (api, options) => api.nomenclature.measureUnits(options)],
@@ -85,8 +89,12 @@ describe('request options', () => {
     describe('timeout', () => {
         async function timeoutsWith(options: Partial<KeezConstructor>) {
             mockToken();
-            nock(STAGING).get(/\/items/).reply(200, []);
-            nock(STAGING).get(/\/pdf$/).reply(200, '%PDF-1.7');
+            nock(STAGING)
+                .get(/\/items/)
+                .reply(200, []);
+            nock(STAGING)
+                .get(/\/pdf$/)
+                .reply(200, '%PDF-1.7');
             const api = createApi(options);
             const timeouts = recordTimeouts(api);
             await api.getAllItems();

@@ -12,7 +12,7 @@ export { KeezRequestOptions } from './config/requestOptions';
 export { KeezLogger, noopLogger } from './helpers/keezLogger';
 
 // Common DTOs
-export { PaginationParams, OrderBy } from './dto/common';
+export { PaginationParams, IterateParams, OrderBy } from './dto/common';
 
 // Invoice DTOs
 export {

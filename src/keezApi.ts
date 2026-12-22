@@ -13,7 +13,9 @@ import { apiDeleteInvoice } from './api/invoices/delete';
 import { apiSubmitEfactura } from './api/invoices/submitEfactura';
 import { apiCancelInvoice } from './api/invoices/cancel';
 import { apiDownloadInvoicePdf } from './api/invoices/downloadPdf';
+import { ShortInvoiceResponse } from './dto/allInvoicesResponse';
 import { AuthResponse } from './dto/authResponse';
+import { IterateParams, PaginationParams } from './dto/common';
 import { InvoiceFilterParams, InvoicePdfFile, InvoiceRequestV2, SendInvoiceEmailParams } from './dto/invoices';
 import {
     apiGetAllItems,
@@ -35,9 +37,11 @@ import {
 import { MeasureUnitResponse, PaymentTypeResponse } from './dto/nomenclature';
 import { rejectOnAbort } from './helpers/abortable';
 import { buildRecipients } from './helpers/buildRecipients';
+import { copyInvoiceFilters, copyItemFilters } from './helpers/copyFilters';
+import { iteratePages, PageOptions } from './helpers/iteratePages';
 import { KeezLogger, noopLogger } from './helpers/keezLogger';
 import { createHttpClient } from './http/createHttpClient';
-import { KeezApiError } from './errors/KeezError';
+import { KeezApiError, KeezError } from './errors/KeezError';
 
 const UNAUTHORIZED_STATUS = 401;
 
@@ -197,6 +201,23 @@ export class KeezApi {
         }
     }
 
+    /**
+     * Iterate over a list, but never on an environment `setLive` switched to after this call.
+     * Not a generator itself: its body would only run, and read these values, at the first row.
+     */
+    private iterateList<TRow>(
+        { offset, count, pageSize }: PageOptions,
+        getPage: (page: Required<PaginationParams>) => Promise<{ readonly data: ReadonlyArray<TRow> }>
+    ): AsyncGenerator<TRow, void, undefined> {
+        const baseDomain = this.getBaseDomain();
+        return iteratePages({ offset, count, pageSize }, async page => {
+            if (this.getBaseDomain() !== baseDomain) {
+                throw new KeezError('Cannot continue iterating: setLive switched the environment');
+            }
+            return getPage(page);
+        });
+    }
+
     // ==================== INVOICE METHODS (kept for backward compatibility) ====================
 
     public async getAllInvoices(params?: InvoiceFilterParams, options?: KeezRequestOptions) {
@@ -208,6 +229,18 @@ export class KeezApi {
                 }),
             options
         );
+    }
+
+    /**
+     * Iterate over all matching invoices, reading them page by page. Records created or deleted in the
+     * meantime move the later pages, so some records can be skipped or returned twice.
+     */
+    public iterateInvoices(
+        params: IterateParams<InvoiceFilterParams> = {},
+        options?: KeezRequestOptions
+    ): AsyncGenerator<ShortInvoiceResponse, void, undefined> {
+        const filters = copyInvoiceFilters(params);
+        return this.iterateList(params, page => this.getAllInvoices({ ...filters, ...page }, options));
     }
 
     public async getInvoiceByExternalId(invoiceExternalId: string, options?: KeezRequestOptions) {
@@ -354,6 +387,18 @@ export class KeezApi {
         );
     }
 
+    /**
+     * Iterate over all matching items, reading them page by page. Records created or deleted in the
+     * meantime move the later pages, so some records can be skipped or returned twice.
+     */
+    public iterateItems(
+        params: IterateParams<ItemFilterParams> = {},
+        options?: KeezRequestOptions
+    ): AsyncGenerator<ItemResponse, void, undefined> {
+        const filters = copyItemFilters(params);
+        return this.iterateList(params, page => this.getAllItems({ ...filters, ...page }, options));
+    }
+
     public async getItemByExternalId(itemId: string, options?: KeezRequestOptions): Promise<ItemResponse> {
         return this.request(
             commonParams =>
@@ -446,6 +491,14 @@ class InvoiceClient {
         return this.api.getAllInvoices(params, options);
     }
 
+    /** Iterate over all matching invoices, reading them page by page. See `KeezApi.iterateInvoices`. */
+    iterate(
+        params?: IterateParams<InvoiceFilterParams>,
+        options?: KeezRequestOptions
+    ): AsyncGenerator<ShortInvoiceResponse, void, undefined> {
+        return this.api.iterateInvoices(params, options);
+    }
+
     async getById(invoiceExternalId: string, options?: KeezRequestOptions) {
         return this.api.getInvoiceByExternalId(invoiceExternalId, options);
     }
@@ -505,6 +558,14 @@ class ItemClient {
 
     async getAll(params?: ItemFilterParams, options?: KeezRequestOptions): Promise<AllItemsResponse> {
         return this.api.getAllItems(params, options);
+    }
+
+    /** Iterate over all matching items, reading them page by page. See `KeezApi.iterateItems`. */
+    iterate(
+        params?: IterateParams<ItemFilterParams>,
+        options?: KeezRequestOptions
+    ): AsyncGenerator<ItemResponse, void, undefined> {
+        return this.api.iterateItems(params, options);
     }
 
     async getById(itemId: string, options?: KeezRequestOptions): Promise<ItemResponse> {
