@@ -2,6 +2,7 @@ import axios from 'axios';
 import { KeezApi } from '@/keezApi';
 import { InvoiceFilterParams, InvoiceStatus } from '@/dto/invoices';
 import { ItemFilterParams } from '@/dto/items';
+import { getCurrentDateNumber } from '@/helpers/currentDate';
 
 // Read-only checks against the Keez staging environment. jest.config.cjs leaves
 // this file out unless these environment variables are set:
@@ -129,19 +130,62 @@ describe('List filters on Keez staging', () => {
         expect(result.data.map(invoice => invoice.documentDate)).toEqual(newest);
     }, 60_000);
 
-    it.each(['invoices', 'items'] as const)(
-        'iterates over the same %s as one unbounded call',
-        async resource => {
-            const expected = resource === 'invoices' ? invoices : items;
-            // Small enough for several pages, but at most about ten requests
-            const pageSize = Math.max(1, Math.ceil(expected.length / 10));
+    // Small enough for several pages, but at most about ten requests
+    const pageSizeFor = (rows: Row[]) => Math.max(1, Math.ceil(rows.length / 10));
 
-            const iterated: { externalId?: string }[] = [];
-            for await (const row of keezApi[resource].iterate({ pageSize })) iterated.push(row);
+    async function collect<T>(rows: AsyncIterable<T>): Promise<T[]> {
+        const collected: T[] = [];
+        for await (const row of rows) collected.push(row);
+        return collected;
+    }
 
-            expect(expected.length).toBeGreaterThan(1);
-            expect(ids(iterated)).toEqual(ids(expected));
-        },
-        60_000
-    );
+    it('iterates over the same invoices as one unbounded call, in the requested order', async () => {
+        // Other users of the staging account create and delete invoices dated today while this runs
+        const today = getCurrentDateNumber();
+        const toDate = Math.max(...invoices.map(row => Number(row.documentDate)).filter(date => date < today));
+        const expected = invoices.filter(row => Number(row.documentDate) <= toDate);
+
+        const iterated = await collect(
+            keezApi.invoices.iterate({
+                toDate,
+                pageSize: pageSizeFor(expected),
+                order: [
+                    { property: 'documentDate', direction: 'DESC' },
+                    { property: 'series' },
+                    { property: 'number' },
+                ],
+            })
+        );
+
+        expect(expected.length).toBeGreaterThan(1);
+        expect(ids(iterated)).toEqual(ids(expected));
+        const dates = iterated.map(invoice => invoice.documentDate);
+        expect(dates).toEqual([...dates].sort((a, b) => b - a));
+    }, 60_000);
+
+    it('sorts by every property in its own direction', async () => {
+        const { data } = await keezApi.getAllItems({
+            order: [
+                { property: 'categoryExternalId', direction: 'DESC' },
+                { property: 'name', direction: 'DESC' },
+            ],
+        });
+
+        const categories = data.map(item => String(item.categoryExternalId));
+        expect(new Set(categories).size).toBeGreaterThan(1);
+        expect(categories).toEqual([...categories].sort().reverse());
+        for (const category of new Set(categories)) {
+            const names = data
+                .filter(item => item.categoryExternalId === category)
+                .map(item => item.name.toLowerCase());
+            expect(names).toEqual([...names].sort().reverse());
+        }
+    }, 60_000);
+
+    it('iterates over the same items as one unbounded call', async () => {
+        const iterated = await collect(keezApi.items.iterate({ pageSize: pageSizeFor(items) }));
+
+        expect(items.length).toBeGreaterThan(1);
+        expect(ids(iterated)).toEqual(ids(items));
+    }, 60_000);
 });

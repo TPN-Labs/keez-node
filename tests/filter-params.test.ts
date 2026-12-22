@@ -173,7 +173,7 @@ describe('Filter Parameters Tests', () => {
         it('should order invoices by several properties', async () => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices`)
-                .query({ filter: 'series:INV', order: 'documentDate DESC AND number ASC' })
+                .query({ filter: 'series:INV', order: 'documentDate DESC,number ASC' })
                 .reply(200, mockInvoicesResponse);
 
             const result = await keezApi.getAllInvoices({
