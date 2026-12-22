@@ -103,12 +103,10 @@ describe('IDs in requests', () => {
 
     describe.each(pathCalls)('%s', (_name, call, prefix, suffix) => {
         it.each([
-            ['../x', '..%2Fx'],
-            ['../../tenantB/invoices/secret', '..%2F..%2FtenantB%2Finvoices%2Fsecret'],
-            ['a/b', 'a%2Fb'],
             ['a?b', 'a%3Fb'],
             ['a#b', 'a%23b'],
             ['%2e%2e', '%252e%252e'],
+            ['..%2Fx', '..%252Fx'],
         ])('should keep the ID %j in one path segment', async (id, encoded) => {
             await call(createApi(), id);
 
@@ -116,6 +114,18 @@ describe('IDs in requests', () => {
             expect(requestedPaths.length).toBeGreaterThan(0);
             expect(new Set(requestedPaths)).toEqual(new Set([expected]));
         });
+
+        // Keez decodes %2F and resolves the result, so an encoded slash still changes the resource
+        it.each([['.'], ['..'], ['../x'], ['../../tenantB/invoices/secret'], ['a/b'], ['a/'], ['..\\x']])(
+            'should reject the ID %j',
+            async id => {
+                const error = await call(createApi(), id).catch((e: unknown) => e);
+
+                expect(error).toBeInstanceOf(KeezError);
+                expect(error).not.toBeInstanceOf(KeezApiError);
+                expect(requestedPaths).toEqual([]);
+            }
+        );
     });
 
     describe.each([...pathCalls.map(([name, call]): [string, Call] => [name, call]), ...bodyCalls])(
@@ -135,15 +145,15 @@ describe('IDs in requests', () => {
     describe.each(clientEidCalls)('client EID in %s', (_name, call) => {
         it('should be encoded', async () => {
             // Some calls reject the generic reply; only the requested path matters here
-            await call(createApi('../a?b'), 'id-1').catch(() => undefined);
+            await call(createApi('a?b'), 'id-1').catch(() => undefined);
 
             expect(requestedPaths.length).toBeGreaterThan(0);
             for (const path of requestedPaths) {
-                expect(path.startsWith(`${publicApi}/..%2Fa%3Fb/`)).toBe(true);
+                expect(path.startsWith(`${publicApi}/a%3Fb/`)).toBe(true);
             }
         });
 
-        it.each([[''], ['..'], [undefined]])('should be rejected when it is %j', async clientEid => {
+        it.each([[''], ['..'], ['x/../tenantB'], [undefined]])('should be rejected when it is %j', async clientEid => {
             const api = new KeezApi({
                 applicationId: 'app',
                 clientEid: clientEid as string,

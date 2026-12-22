@@ -195,11 +195,11 @@ describe('Keez API Items', () => {
         };
 
         it('should create through PUT with the ID in the path and the body', async () => {
-            const captured = captureBody('put', `${itemsPath}/my%2Fitem`);
+            const captured = captureBody('put', `${itemsPath}/my%3Fitem`);
 
-            await expect(keezApi.items.createWithId('my/item', item)).resolves.toBe('my/item');
+            await expect(keezApi.items.createWithId('my?item', item)).resolves.toBe('my?item');
 
-            expect(captured.body).toEqual({ ...item, isActive: true, externalId: 'my/item' });
+            expect(captured.body).toEqual({ ...item, isActive: true, externalId: 'my?item' });
         });
 
         it('should report a rejected request', async () => {
