@@ -90,7 +90,9 @@ export class KeezApi {
 
     /** @internal */
     async ensureValidToken(): Promise<string> {
-        if (this.authToken && this.authResponse && !(this.authResponse.expires_at < Date.now())) {
+        const expiresAt = this.authResponse?.expires_at ?? NaN;
+        // An expiry that is not a finite number counts as expired, otherwise the token would never be refreshed
+        if (this.authToken && Number.isFinite(expiresAt) && expiresAt > Date.now()) {
             return this.authToken;
         }
         this.logger.info('Token is invalid or expired, refreshing');

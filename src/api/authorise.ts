@@ -1,7 +1,12 @@
-import axios from 'axios';
+import axios, { AxiosResponse } from 'axios';
 import { AuthResponse } from '@/dto/authResponse';
 import { KeezAuthError } from '@/errors/KeezError';
-import { HTTP_REQUEST_TIMEOUT_MS, TOKEN_EXPIRY_BUFFER_MS, MILLISECONDS_IN_SECOND } from '@/config/constants';
+import {
+    HTTP_REQUEST_TIMEOUT_MS,
+    MILLISECONDS_IN_SECOND,
+    TOKEN_EXPIRY_BUFFER_MS,
+    TOKEN_EXPIRY_BUFFER_RATIO,
+} from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getErrorMessage } from '@/helpers/errorMessage';
 
@@ -22,22 +27,14 @@ export async function apiGenerateToken(params: GenerateTokenParams): Promise<Aut
         scope: 'public-api',
     });
 
+    let response: AxiosResponse<unknown>;
     try {
-        const response = await axios.post(url, formData.toString(), {
+        response = await axios.post(url, formData.toString(), {
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
             },
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
-
-        const responseObject = response.data;
-        return {
-            access_token: responseObject.access_token,
-            expires_in: responseObject.expires_in,
-            expires_at: Date.now() + responseObject.expires_in * MILLISECONDS_IN_SECOND - TOKEN_EXPIRY_BUFFER_MS,
-            token_type: responseObject.token_type,
-            scope: responseObject.scope,
-        };
     } catch (error) {
         if (axios.isAxiosError(error)) {
             const errorMessage = getErrorMessage(error);
@@ -46,4 +43,36 @@ export async function apiGenerateToken(params: GenerateTokenParams): Promise<Aut
         }
         throw new KeezAuthError(`Authentication failed: ${getErrorMessage(error)}`, undefined, error);
     }
+
+    return parseTokenResponse(response, log);
+}
+
+function parseTokenResponse(response: AxiosResponse<unknown>, log: KeezLogger): AuthResponse {
+    const token = (response.data ?? {}) as Partial<AuthResponse>;
+    const problem = findTokenProblem(token);
+    if (problem) {
+        // The body is left out on purpose: it may hold a usable token
+        const message = `Unexpected token response: ${problem} (HTTP ${response.status})`;
+        log.error(message);
+        throw new KeezAuthError(message, response.status);
+    }
+
+    const { access_token, expires_in, token_type, scope } = token as AuthResponse;
+    const lifetimeMs = expires_in * MILLISECONDS_IN_SECOND;
+    const bufferMs = Math.min(TOKEN_EXPIRY_BUFFER_MS, lifetimeMs * TOKEN_EXPIRY_BUFFER_RATIO);
+    return { access_token, expires_in, expires_at: Date.now() + lifetimeMs - bufferMs, token_type, scope };
+}
+
+function findTokenProblem({ access_token, expires_in, token_type }: Partial<AuthResponse>): string | undefined {
+    if (typeof access_token !== 'string' || access_token.length === 0) {
+        return 'access_token is missing or not a string';
+    }
+    if (typeof expires_in !== 'number' || !Number.isFinite(expires_in) || expires_in <= 0) {
+        return 'expires_in is missing or not a positive number';
+    }
+    // Every request sends the token as Bearer. The type is case-insensitive (RFC 6749, section 5.1).
+    if (token_type != null && String(token_type).toLowerCase() !== 'bearer') {
+        return 'token_type is not Bearer';
+    }
+    return undefined;
 }
