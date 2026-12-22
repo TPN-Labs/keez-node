@@ -29,7 +29,8 @@ export async function apiGenerateToken(params: GenerateTokenParams): Promise<Aut
 
     // The lifetime starts when Keez issues the token, so a slow response must not extend it
     const requestedAt = Date.now();
-    let response: AxiosResponse<unknown>;
+    // An interceptor of the application on the global axios instance can swallow the response
+    let response: AxiosResponse<unknown> | undefined;
     try {
         response = await axios.post(url, formData.toString(), {
             headers: {
@@ -49,14 +50,18 @@ export async function apiGenerateToken(params: GenerateTokenParams): Promise<Aut
     return parseTokenResponse(response, requestedAt, log);
 }
 
-function parseTokenResponse(response: AxiosResponse<unknown>, requestedAt: number, log: KeezLogger): AuthResponse {
-    const token = (response.data ?? {}) as Partial<AuthResponse>;
+function parseTokenResponse(
+    response: AxiosResponse<unknown> | undefined,
+    requestedAt: number,
+    log: KeezLogger
+): AuthResponse {
+    const token = (response?.data ?? {}) as Partial<AuthResponse>;
     const problem = findTokenProblem(token);
     if (problem) {
         // The body is left out on purpose: it may hold a usable token
-        const message = `Unexpected token response: ${problem} (HTTP ${response.status})`;
+        const message = `Unexpected token response: ${problem} (HTTP ${response?.status ?? 'status unknown'})`;
         log.error(message);
-        throw new KeezAuthError(message, response.status);
+        throw new KeezAuthError(message, response?.status);
     }
 
     const { access_token, expires_in, token_type, scope } = token as AuthResponse;

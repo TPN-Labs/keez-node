@@ -1,3 +1,4 @@
+import axios from 'axios';
 import nock from 'nock';
 import { KeezApi } from '@/keezApi';
 import { KeezAuthError } from '@/errors/KeezError';
@@ -97,6 +98,18 @@ describe('token response', () => {
         expect(error).toBeInstanceOf(KeezAuthError);
         expect(`${error.stack} ${JSON.stringify(error)}`).not.toContain('secret-token');
         expect(JSON.stringify(log.error.mock.calls)).not.toContain('secret-token');
+    });
+
+    it('throws a KeezAuthError when an interceptor of the application swallows the response', async () => {
+        mockToken({ error: 'invalid_client' }, 401);
+        const interceptor = axios.interceptors.response.use(undefined, () => undefined);
+
+        try {
+            await expect(createApi().getAllItems()).rejects.toThrow(KeezAuthError);
+        } finally {
+            axios.interceptors.response.eject(interceptor);
+        }
+        expect(authorizations).toEqual([]);
     });
 
     it('recovers on the next call after an unusable response', async () => {
