@@ -37,7 +37,7 @@ function invoice(items: InvoiceLineItem[], overrides: Partial<InvoiceRequestV2> 
             identificationNumber: '1234',
             countryCode: 'RO',
             countryName: 'Romania',
-            countyCode: 'RO.B',
+            countyCode: 'RO-B',
             countyName: 'Bucuresti',
             cityName: 'Bucharest',
             addressDetails: 'Street 1',

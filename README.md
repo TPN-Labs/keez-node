@@ -77,6 +77,8 @@ const keezApi = new KeezApi({
 Transient failures (HTTP 429, 502, 503, 504, and network errors) are retried automatically with exponential backoff. The default is 3 retries. You can configure or disable this:
 
 ```ts
+import { KeezApi } from 'keez-invoicing';
+
 const keezApi = new KeezApi({
     applicationId: 'KEEZ_APPLICATION_ID',
     clientEid: 'KEEZ_CLIENT_ID',
@@ -476,6 +478,8 @@ Keez accepts any unused number, including one that leaves a gap, and continues t
 Set `storno` to the series, number and date (YYYYMMDD) of the reversed invoice, and make the quantities and amounts negative. Unit prices stay positive.
 
 ```ts
+import { MeasureUnit, PaymentType } from 'keez-invoicing';
+
 await keezApi.createInvoice({
     series: 'SERIE',
     documentDate: 20260328,
@@ -563,6 +567,8 @@ Keez builds the fiscal code of a Romanian company as `taxAttribute` + `identific
 | Other foreign | Country code, e.g. `'FR'` |
 
 ```ts
+import { Partner } from 'keez-invoicing';
+
 const partner: Partner = {
     isLegalPerson: true,
     partnerName: 'COMPANIE TEST',
@@ -643,6 +649,8 @@ Invalid input throws a `KeezValidationError` without making any HTTP request, ex
   - the exchange rate or a currency amount is missing, see [Foreign currency invoices](#foreign-currency-invoices)
 
 ```ts
+import { KeezValidationError } from 'keez-invoicing';
+
 try {
     await keezApi.createInvoice(invoice);
 } catch (error) {
@@ -755,6 +763,8 @@ a number. A line with a `discountType` needs all three `discount*Currency` amoun
 > in RON, as below, but its create and update examples send it in EUR (`100`). Check an invoice on staging first.
 
 ```ts
+import { PaymentType } from 'keez-invoicing';
+
 await keezApi.createInvoice({
     series: 'INV',
     documentDate: 20260328,
@@ -797,6 +807,8 @@ await keezApi.createInvoice({
 ### Creating an invoice (v1 -- single item, legacy)
 
 ```ts
+import { PaymentType } from 'keez-invoicing';
+
 const invoiceId = await keezApi.createInvoice({
     series: 'INV',
     currencyCode: 'RON',
@@ -916,6 +928,8 @@ await keezApi.patchItem(itemId, { name: 'Senior Consulting Service' });
 ### Using resource-scoped sub-clients
 
 ```ts
+import { ItemCategory, MeasureUnit } from 'keez-invoicing';
+
 // Invoices
 const invoices = await keezApi.invoices.getAll({ status: 'Valid' });
 const invoice = await keezApi.invoices.getById('invoice-external-id');
@@ -941,6 +955,8 @@ const paymentTypes = await keezApi.nomenclature.paymentTypes();
 ### Invoice lifecycle operations
 
 ```ts
+import fs from 'node:fs';
+
 // Validate an invoice
 await keezApi.validateInvoice('invoice-external-id');
 
