@@ -8,6 +8,7 @@
     ],
     "allowJs": true,
     "declaration": true,
+    "stripInternal": true,
     "rootDir": ".",
     "outDir": "./dist",
     "declarationDir": "./dist/types",

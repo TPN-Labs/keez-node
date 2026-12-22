@@ -97,11 +97,6 @@ export class KeezApi {
         this.session.setLive(mode);
     }
 
-    /** @internal */
-    async ensureValidToken(): Promise<string> {
-        return this.session.ensureValidToken();
-    }
-
     private startCall(options?: KeezRequestOptions): SendRequest {
         return this.transport.startCall(options?.signal);
     }
@@ -123,16 +118,14 @@ export class KeezApi {
         });
     }
 
-    // ==================== INVOICE METHODS (kept for backward compatibility) ====================
+    // ==================== INVOICE METHODS (deprecated, use `invoices`) ====================
 
+    /** @deprecated Use `invoices.getAll`. */
     public async getAllInvoices(params?: InvoiceFilterParams, options?: KeezRequestOptions) {
         return apiGetAllInvoices(this.startCall(options), params);
     }
 
-    /**
-     * Iterate over all matching invoices, reading them page by page. Records created or deleted in the
-     * meantime move the later pages, so some records can be skipped or returned twice.
-     */
+    /** @deprecated Use `invoices.iterate`. */
     public iterateInvoices(
         params: IterateParams<InvoiceFilterParams> = {},
         options?: KeezRequestOptions
@@ -141,11 +134,14 @@ export class KeezApi {
         return this.iterateList(params, page => this.getAllInvoices({ ...filters, ...page }, options));
     }
 
+    /** @deprecated Use `invoices.getById`. */
     public async getInvoiceByExternalId(invoiceExternalId: string, options?: KeezRequestOptions) {
         return apiGetInvoiceByExternalId(this.startCall(options), invoiceExternalId);
     }
 
+    /** @deprecated Use `invoices.sendEmail`. */
     public async sendInvoice(email: string, invoiceExternalId: string, options?: KeezRequestOptions): Promise<string>;
+    /** @deprecated Use `invoices.sendEmail`. */
     public async sendInvoice(
         emailParams: SendInvoiceEmailParams,
         invoiceExternalId: string,
@@ -159,21 +155,21 @@ export class KeezApi {
         return apiSendInvoice(this.startCall(options), emailOrParams, invoiceExternalId);
     }
 
-    /**
-     * Create a new invoice. Accepts both v1 (single-item) and v2 (multi-item) formats.
-     * @deprecated Use `InvoiceRequestV2` with the `items` array for new code.
-     */
+    /** @deprecated Use `invoices.create` with an `InvoiceRequestV2`. */
     public async createInvoice(invoiceParams: InvoiceRequest, options?: KeezRequestOptions): Promise<string>;
+    /** @deprecated Use `invoices.create`. */
     public async createInvoice(invoiceParams: InvoiceRequestV2, options?: KeezRequestOptions): Promise<string>;
     public async createInvoice(invoiceParams: InvoiceRequest | InvoiceRequestV2, options?: KeezRequestOptions) {
         validateInvoice(invoiceParams);
         return apiCreateInvoice(this.startCall(options), invoiceParams);
     }
 
+    /** @deprecated Use `invoices.validate`. */
     public async validateInvoice(invoiceExternalId: string, options?: KeezRequestOptions) {
         return apiValidateInvoice(this.startCall(options), invoiceExternalId);
     }
 
+    /** @deprecated Use `invoices.update`. */
     public async updateInvoice(
         invoiceId: string,
         invoice: InvoiceRequestV2,
@@ -183,38 +179,40 @@ export class KeezApi {
         return apiUpdateInvoice(this.startCall(options), invoiceId, invoice);
     }
 
+    /** @deprecated Use `invoices.delete`. */
     public async deleteInvoice(invoiceId: string, options?: KeezRequestOptions): Promise<void> {
         return apiDeleteInvoice(this.startCall(options), invoiceId);
     }
 
+    /** @deprecated Use `invoices.submitEfactura`. */
     public async submitInvoiceToEfactura(invoiceId: string, options?: KeezRequestOptions): Promise<string> {
         return apiSubmitEfactura(this.startCall(options), invoiceId);
     }
 
+    /** @deprecated Use `invoices.cancel`. */
     public async cancelInvoice(invoiceId: string, options?: KeezRequestOptions): Promise<void> {
         return apiCancelInvoice(this.startCall(options), invoiceId);
     }
 
+    /** @deprecated Use `invoices.downloadPdf`. */
     public async downloadInvoicePdf(invoiceId: string, options?: KeezRequestOptions): Promise<Buffer> {
         const { data } = await this.downloadInvoicePdfFile(invoiceId, options);
         return data;
     }
 
-    /** Download an invoice as PDF, together with the file name and content type sent by Keez. */
+    /** @deprecated Use `invoices.downloadPdfFile`. */
     public async downloadInvoicePdfFile(invoiceId: string, options?: KeezRequestOptions): Promise<InvoicePdfFile> {
         return apiDownloadInvoicePdf(this.startCall(options), invoiceId);
     }
 
-    // ==================== ITEM METHODS (kept for backward compatibility) ====================
+    // ==================== ITEM METHODS (deprecated, use `items`) ====================
 
+    /** @deprecated Use `items.getAll`. */
     public async getAllItems(params?: ItemFilterParams, options?: KeezRequestOptions): Promise<AllItemsResponse> {
         return apiGetAllItems(this.startCall(options), params);
     }
 
-    /**
-     * Iterate over all matching items, reading them page by page. Records created or deleted in the
-     * meantime move the later pages, so some records can be skipped or returned twice.
-     */
+    /** @deprecated Use `items.iterate`. */
     public iterateItems(
         params: IterateParams<ItemFilterParams> = {},
         options?: KeezRequestOptions
@@ -223,18 +221,17 @@ export class KeezApi {
         return this.iterateList(params, page => this.getAllItems({ ...filters, ...page }, options));
     }
 
+    /** @deprecated Use `items.getById`. */
     public async getItemByExternalId(itemId: string, options?: KeezRequestOptions): Promise<ItemResponse> {
         return apiGetItemById(this.startCall(options), itemId);
     }
 
+    /** @deprecated Use `items.create`. */
     public async createItem(item: CreateItemRequest, options?: KeezRequestOptions): Promise<string> {
         return apiCreateItem(this.startCall(options), item);
     }
 
-    /**
-     * Create an item with an ID you choose. Keez does this through its replace endpoint,
-     * so an existing item with this ID is overwritten.
-     */
+    /** @deprecated Use `items.createWithId`. */
     public async createItemWithId(
         externalId: string,
         item: CreateItemRequest,
@@ -243,26 +240,24 @@ export class KeezApi {
         return apiCreateItemWithId(this.startCall(options), externalId, item);
     }
 
-    /**
-     * Replace an item. Make sure the ID exists: Keez documents creating items through the
-     * same endpoint, so an unknown ID may create a new item instead of failing.
-     */
+    /** @deprecated Use `items.update`. */
     public async updateItem(itemId: string, item: UpdateItemRequest, options?: KeezRequestOptions): Promise<void> {
         return apiUpdateItem(this.startCall(options), itemId, item);
     }
 
+    /** @deprecated Use `items.patch`. */
     public async patchItem(itemId: string, item: PatchItemRequest, options?: KeezRequestOptions): Promise<void> {
         return apiPatchItem(this.startCall(options), itemId, item);
     }
 
-    // ==================== NOMENCLATURE METHODS ====================
+    // ==================== NOMENCLATURE METHODS (deprecated, use `nomenclature`) ====================
 
-    /** Get the measure units Keez currently has. The `MeasureUnit` enum is a fixed copy of their IDs. */
+    /** @deprecated Use `nomenclature.measureUnits`. */
     public async getMeasureUnits(options?: KeezRequestOptions): Promise<MeasureUnitResponse[]> {
         return apiGetMeasureUnits(this.startCall(options));
     }
 
-    /** Get the payment types Keez currently has. The `PaymentType` enum is a fixed copy of their IDs. */
+    /** @deprecated Use `nomenclature.paymentTypes`. */
     public async getPaymentTypes(options?: KeezRequestOptions): Promise<PaymentTypeResponse[]> {
         return apiGetPaymentTypes(this.startCall(options));
     }
@@ -270,14 +265,17 @@ export class KeezApi {
 
 // ==================== RESOURCE-SCOPED SUB-CLIENTS ====================
 
-class InvoiceClient {
+export class InvoiceClient {
     constructor(private readonly api: KeezApi) {}
 
     async getAll(params?: InvoiceFilterParams, options?: KeezRequestOptions) {
         return this.api.getAllInvoices(params, options);
     }
 
-    /** Iterate over all matching invoices, reading them page by page. See `KeezApi.iterateInvoices`. */
+    /**
+     * Iterate over all matching invoices, reading them page by page. Records created or deleted in the
+     * meantime move the later pages, so some records can be skipped or returned twice.
+     */
     iterate(
         params?: IterateParams<InvoiceFilterParams>,
         options?: KeezRequestOptions
@@ -289,6 +287,7 @@ class InvoiceClient {
         return this.api.getInvoiceByExternalId(invoiceExternalId, options);
     }
 
+    /** @deprecated Use an `InvoiceRequestV2`, which has an `items` array. */
     async create(invoiceParams: InvoiceRequest, options?: KeezRequestOptions): Promise<string>;
     async create(invoiceParams: InvoiceRequestV2, options?: KeezRequestOptions): Promise<string>;
     async create(invoiceParams: InvoiceRequest | InvoiceRequestV2, options?: KeezRequestOptions) {
@@ -339,14 +338,17 @@ class InvoiceClient {
     }
 }
 
-class ItemClient {
+export class ItemClient {
     constructor(private readonly api: KeezApi) {}
 
     async getAll(params?: ItemFilterParams, options?: KeezRequestOptions): Promise<AllItemsResponse> {
         return this.api.getAllItems(params, options);
     }
 
-    /** Iterate over all matching items, reading them page by page. See `KeezApi.iterateItems`. */
+    /**
+     * Iterate over all matching items, reading them page by page. Records created or deleted in the
+     * meantime move the later pages, so some records can be skipped or returned twice.
+     */
     iterate(
         params?: IterateParams<ItemFilterParams>,
         options?: KeezRequestOptions
@@ -362,11 +364,18 @@ class ItemClient {
         return this.api.createItem(item, options);
     }
 
-    /** Create an item with an ID you choose. An existing item with this ID is overwritten. */
+    /**
+     * Create an item with an ID you choose. Keez does this through its replace endpoint,
+     * so an existing item with this ID is overwritten.
+     */
     async createWithId(externalId: string, item: CreateItemRequest, options?: KeezRequestOptions): Promise<string> {
         return this.api.createItemWithId(externalId, item, options);
     }
 
+    /**
+     * Replace an item. Make sure the ID exists: Keez documents creating items through the
+     * same endpoint, so an unknown ID may create a new item instead of failing.
+     */
     async update(itemId: string, item: UpdateItemRequest, options?: KeezRequestOptions): Promise<void> {
         return this.api.updateItem(itemId, item, options);
     }
@@ -376,13 +385,15 @@ class ItemClient {
     }
 }
 
-class NomenclatureClient {
+export class NomenclatureClient {
     constructor(private readonly api: KeezApi) {}
 
+    /** Get the measure units Keez currently has. The `MeasureUnit` enum is a fixed copy of their IDs. */
     async measureUnits(options?: KeezRequestOptions): Promise<MeasureUnitResponse[]> {
         return this.api.getMeasureUnits(options);
     }
 
+    /** Get the payment types Keez currently has. The `PaymentType` enum is a fixed copy of their IDs. */
     async paymentTypes(options?: KeezRequestOptions): Promise<PaymentTypeResponse[]> {
         return this.api.getPaymentTypes(options);
     }

@@ -13,7 +13,7 @@ describe('Invoice responses on Keez staging', () => {
     });
 
     async function fetchRaw(path: string) {
-        const token = await keezApi.ensureValidToken();
+        const token = await keezApi['session'].ensureValidToken();
         const response = await axios.get(
             `${keezApi.getBaseDomain()}/api/v1.0/public-api/${KEEZ_STAGING_CLIENT_EID}/invoices${path}`,
             { headers: { Authorization: `Bearer ${token}` } }

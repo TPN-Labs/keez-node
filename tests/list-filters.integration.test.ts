@@ -25,7 +25,7 @@ describe('List filters on Keez staging', () => {
 
     // Reads the raw rows, so the expected result does not depend on the library's own mapping.
     async function fetchAll(resource: string): Promise<Row[]> {
-        const token = await keezApi.ensureValidToken();
+        const token = await keezApi['session'].ensureValidToken();
         const response = await axios.get(
             `${keezApi.getBaseDomain()}/api/v1.0/public-api/${KEEZ_STAGING_CLIENT_EID}/${resource}`,
             { headers: { Authorization: `Bearer ${token}` } }
