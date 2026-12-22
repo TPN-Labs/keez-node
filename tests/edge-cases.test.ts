@@ -304,7 +304,7 @@ describe('Edge Cases and Response Variations Tests', () => {
             ).resolves.toBeUndefined();
         });
 
-        it('should update invoice with MEAL_VOUCHER payment type', async () => {
+        it('should update invoice with HOLIDAY_VOUCHER_TICKET payment type', async () => {
             nock(baseDomain)
                 .put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`)
                 .reply(200);
@@ -312,7 +312,7 @@ describe('Edge Cases and Response Variations Tests', () => {
             await expect(
                 keezApi.updateInvoice('inv-123', {
                     ...baseInvoice,
-                    paymentType: PaymentType.MEAL_VOUCHER,
+                    paymentType: PaymentType.HOLIDAY_VOUCHER_TICKET,
                 })
             ).resolves.toBeUndefined();
         });

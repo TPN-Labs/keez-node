@@ -600,7 +600,7 @@ describe('KeezApi integration tests', () => {
             netAmount: 100,
             vatAmount: 19,
             grossAmount: 119,
-            paymentType: PaymentType.MEAL_VOUCHER,
+            paymentType: PaymentType.HOLIDAY_VOUCHER_TICKET,
             partner: {
                 addressDetails: 'Test Address',
                 cityName: 'Bucharest',

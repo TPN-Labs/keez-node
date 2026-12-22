@@ -14,8 +14,15 @@ export { KeezLogger, noopLogger } from './helpers/keezLogger';
 export { PaginationParams, OrderBy } from './dto/common';
 
 // Invoice DTOs
-export { InvoiceRequest, InvoiceDetail, Partner } from './dto/createInvoiceRequest';
-export { InvoiceResponse, InvoicePartner, InvoiceStorno, Item } from './dto/invoiceResponse';
+export {
+    InvoiceRequest,
+    InvoiceDetail,
+    Partner,
+    LegalPartner,
+    NaturalPartner,
+    PartnerReference,
+} from './dto/createInvoiceRequest';
+export { InvoiceResponse, InvoiceStorno, Item } from './dto/invoiceResponse';
 export { AllInvoicesResponse, ShortInvoiceResponse } from './dto/allInvoicesResponse';
 export {
     InvoiceFilterParams,

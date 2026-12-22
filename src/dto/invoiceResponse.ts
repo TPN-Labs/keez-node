@@ -1,14 +1,5 @@
 import { Partner } from './createInvoiceRequest';
 
-export interface InvoicePartner extends Partner {
-    /** Trade register number. */
-    registrationNumber?: string;
-    /** `RO` for Romanian VAT payers, `EU` or a country code for foreign partners. */
-    taxAttribute?: string;
-    /** In the Keez docs, but not seen in staging responses. */
-    externalId?: string;
-}
-
 /** The invoice that a storno invoice reverses. */
 export interface InvoiceStorno {
     series: string;
@@ -75,7 +66,7 @@ export interface InvoiceResponse {
     number: number;
     originalNetAmount: number;
     originalVatAmount: number;
-    partner: InvoicePartner;
+    partner: Partner;
     paymentTypeId: number;
     referenceCurrencyCode?: string;
     series: string;

@@ -14,8 +14,8 @@ export { KeezLogger, noopLogger } from './dist/types/src/helpers/keezLogger.js';
 export { PaginationParams, OrderBy } from './dist/types/src/dto/common/index.js';
 
 // Invoice DTOs
-export { InvoiceRequest, InvoiceDetail, Partner } from './dist/types/src/dto/createInvoiceRequest.js';
-export { InvoiceResponse, InvoicePartner, InvoiceStorno, Item } from './dist/types/src/dto/invoiceResponse.js';
+export { InvoiceRequest, InvoiceDetail, Partner, LegalPartner, NaturalPartner, PartnerReference } from './dist/types/src/dto/createInvoiceRequest.js';
+export { InvoiceResponse, InvoiceStorno, Item } from './dist/types/src/dto/invoiceResponse.js';
 export { AllInvoicesResponse, ShortInvoiceResponse } from './dist/types/src/dto/allInvoicesResponse.js';
 export { InvoiceFilterParams, InvoiceStatus, InvoiceOrderProperty, SendInvoiceEmailParams, InvoiceRequestV2, InvoiceLineItem } from './dist/types/src/dto/invoices/index.js';
 
