@@ -8,6 +8,10 @@ export interface InvoiceLineItem {
     readonly unitPrice: number;
     readonly unitPriceCurrency?: number;
     readonly vatPercent: number;
+    /**
+     * This and the other plain amounts are in RON, also when `currencyCode` is 'EUR'. The foreign currency amounts go
+     * in the `*Currency` fields. Only invoices with a single foreign currency (rate 1) have plain amounts in it.
+     */
     readonly originalNetAmount: number;
     readonly originalVatAmount: number;
     readonly netAmount: number;
@@ -41,9 +45,12 @@ export interface InvoiceRequestV2 {
     readonly partner: Partner;
     readonly items: InvoiceLineItem[];
     readonly vatOnCollection?: boolean;
-    /** Reference currency, e.g. 'EUR' for an invoice issued in RON but priced in EUR. */
+    /**
+     * Currency the invoice is priced in: 'EUR' for an invoice issued in RON but priced in EUR. For an invoice with
+     * EUR amounts only, set both this and `currencyCode` to 'EUR'.
+     */
     readonly referenceCurrencyCode?: string;
-    /** Exchange rate to RON. Required when a currency other than RON is involved. */
+    /** Exchange rate to RON, or 1 for an invoice with EUR amounts only. Required on foreign currency invoices. */
     readonly exchangeRate?: number;
     /** Defaults to the total of the lines. */
     readonly originalNetAmountCurrency?: number;
@@ -57,5 +64,20 @@ export interface InvoiceRequestV2 {
     readonly grossAmountCurrency?: number;
     /** Defaults to the total of the lines. */
     readonly exciseAmountCurrency?: number;
+    /** Defaults to the total of the lines. */
+    readonly discountNetValueCurrency?: number;
+    /** Defaults to the total of the lines. */
+    readonly discountGrossValueCurrency?: number;
+    /** Defaults to the total of the lines. */
+    readonly discountVatValueCurrency?: number;
     readonly notes?: string;
+    /**
+     * Set only for a global (whole-invoice) discount. Keez then requires every line to carry the same discount
+     * settings and its own discount values. The header discount values are summed from the lines.
+     */
+    readonly discountType?: 'Percent' | 'Value';
+    /** Required when `discountType` is 'Percent'. Leave it out for 'Value'. */
+    readonly discountPercent?: number;
+    /** Defaults to the value the discounted lines share. */
+    readonly discountValueOnNet?: boolean;
 }

@@ -141,23 +141,46 @@ await keezApi.items.create(item);
 
 ### MeasureUnit Enum
 
+IDs follow the [Keez measure unit nomenclature](https://app.keez.ro/help/api/data_measure_unit.html) (there is no ID 21). IDs 28-31 are returned by the Keez staging API but are not listed on that page.
+
 | Value | Name | Description |
 |-------|------|-------------|
 | `1` | `PIECE` | Piece (Bucata) |
-| `2` | `KILOGRAM` | Kilogram |
-| `3` | `GRAM` | Gram |
-| `4` | `LITER` | Liter |
-| `5` | `METER` | Meter |
-| `6` | `SQUARE_METER` | Square meter |
-| `7` | `CUBIC_METER` | Cubic meter |
-| `8` | `HOUR` | Hour |
-| `9` | `DAY` | Day |
-| `10` | `MONTH` | Month |
-| `11` | `YEAR` | Year |
-| `12` | `SET` | Set |
-| `13` | `PACK` | Pack |
-| `14` | `BOX` | Box |
-| `15` | `SERVICE` | Service |
+| `2` | `MAN_MONTH` | Man-month (Luna om) |
+| `3` | `YEAR` | Year (An) |
+| `4` | `DAY` | Day (Zi) |
+| `5` | `HOUR` | Hour (Ora) |
+| `6` | `KILOGRAM` | Kilogram (Kilogram) |
+| `7` | `KILOMETER` | Kilometer (Kilometru) |
+| `8` | `KILOWATT_HOUR` | Kilowatt hour (Kilowatt ora) |
+| `9` | `KILOWATT` | Kilowatt (Kilowatt) |
+| `10` | `METER` | Meter (Metru) |
+| `11` | `LITER` | Liter (Litru) |
+| `12` | `MINUTE` | Minute (Minut) |
+| `13` | `MONTH` | Month (Luna) |
+| `14` | `SQUARE_METER` | Square meter (Metru patrat) |
+| `15` | `FLUID_OUNCE` | Fluid ounce (US) (Uncie de lichid (SUA)) |
+| `16` | `PAIR` | Pair (Pereche) |
+| `17` | `QUARTER` | Quarter (of a year) (Trimestru) |
+| `18` | `TONNE` | Tonne (metric) (Tona) |
+| `19` | `WEEK` | Week (Saptamana) |
+| `20` | `CUBIC_METER` | Cubic meter (Metru cub) |
+| `22` | `BOX` | Box (Cutie) |
+| `23` | `PAGE` | Page (Pagina) |
+| `24` | `ROLL` | Roll (Rola) |
+| `25` | `SHEET` | Sheet (Coala) |
+| `26` | `DRUM` | Drum (Tambur) |
+| `27` | `SET` | Set (Set) |
+| `28` | `WORD` | Word (Cuvant) |
+| `29` | `GRAM` | Gram (Gram) |
+| `30` | `THOUSAND_PIECES` | Thousand pieces (1000 Bucati) |
+| `31` | `LINEAR_METER` | Linear meter (Metru liniar) |
+
+> **Breaking change after 1.4.1:** up to and including 1.4.1, every `MeasureUnit` value except `PIECE` had the wrong ID, so Keez stored a different unit than the one requested (e.g. `HOUR` was stored as kilowatt hour). The API did not reject these requests.
+>
+> - Review items and invoices created with any unit other than `PIECE`.
+> - Replace stored or hardcoded numeric IDs that came from the old enum.
+> - `PACK` and `SERVICE` were removed because Keez has no equivalent unit.
 
 ## TypeScript Types
 
@@ -265,8 +288,8 @@ import {
 | `measureUnitId` | `number` | No | Measure unit ID |
 | `quantity` | `number` | No | Quantity |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
-| `referenceCurrencyCode` | `string` | No | Currency the invoice is priced in, when it differs from `currencyCode` |
-| `exchangeRate` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `referenceCurrencyCode` | `string` | No | Currency the invoice is priced in. Required for RON invoices priced in a foreign currency, and for EUR-only invoices, where it equals `currencyCode`. See [Foreign currency invoices](#foreign-currency-invoices) |
+| `exchangeRate` | `number` | No | Required for foreign currency invoices (`1` for EUR-only invoices), see [Foreign currency invoices](#foreign-currency-invoices) |
 | `unitPriceCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
 | `originalNetAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
 | `originalVatAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
@@ -287,15 +310,24 @@ import {
 | `partner` | `Partner` | Yes | Partner/client details |
 | `items` | `InvoiceLineItem[]` | Yes | Invoice line items |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
-| `referenceCurrencyCode` | `string` | No | Currency the invoice is priced in, when it differs from `currencyCode` |
-| `exchangeRate` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `referenceCurrencyCode` | `string` | No | Currency the invoice is priced in. Required for RON invoices priced in a foreign currency, and for EUR-only invoices, where it equals `currencyCode`. See [Foreign currency invoices](#foreign-currency-invoices) |
+| `exchangeRate` | `number` | No | Required for foreign currency invoices (`1` for EUR-only invoices), see [Foreign currency invoices](#foreign-currency-invoices) |
 | `originalNetAmountCurrency` | `number` | No | Defaults to the total of the lines |
 | `originalVatAmountCurrency` | `number` | No | Defaults to the total of the lines |
 | `netAmountCurrency` | `number` | No | Defaults to the total of the lines |
 | `vatAmountCurrency` | `number` | No | Defaults to the total of the lines |
 | `grossAmountCurrency` | `number` | No | Defaults to the total of the lines |
 | `exciseAmountCurrency` | `number` | No | Defaults to the total of the lines |
+| `discountNetValueCurrency` | `number` | No | Defaults to the total of the lines |
+| `discountGrossValueCurrency` | `number` | No | Defaults to the total of the lines |
+| `discountVatValueCurrency` | `number` | No | Defaults to the total of the lines |
 | `notes` | `string` | No | Invoice notes |
+| `discountType` | `'Percent' \| 'Value'` | No | Global discount type; set only when the discount applies to the whole invoice |
+| `discountPercent` | `number` | No | Global discount percentage (required by Keez when `discountType` is `'Percent'`, not allowed when it is `'Value'`) |
+| `discountValueOnNet` | `boolean` | No | Discount applied on net; defaults to the value the discounted lines share |
+
+Line amounts are rounded to 2 decimals, and the invoice-level totals (net, VAT, gross, excise and discount values) are the sums of the rounded lines. A net, VAT or gross total is left out if a line lacks that amount.
+For a global discount, Keez requires every line to carry the same discount settings as the invoice, along with its own discount values.
 
 ### InvoiceLineItem
 
@@ -412,8 +444,14 @@ Keez keeps two sets of amounts: the plain fields (`netAmount`, ...) in RON and t
 | RON invoice priced in EUR | `'RON'` | `'EUR'` | RON rate | Required |
 | EUR-only invoice, plain fields in EUR | `'EUR'` | `'EUR'` | `1` | Not sent |
 
-A `KeezError` is thrown before calling Keez when the exchange rate or a required amount is missing.
-On RON-only invoices the `*Currency` fields are never sent.
+Do not put EUR figures in the plain fields unless the invoice is EUR-only: with a RON rate, `netAmount: 100` means 100 RON.
+
+A `KeezError` is thrown, and the invoice is not sent, when the exchange rate or a required amount is missing or is not
+a number. A line with a `discountType` needs all three `discount*Currency` amounts. `*Currency` amounts are rounded to
+2 decimals. On RON-only invoices the `*Currency` fields are never sent.
+
+> **`unitPrice` on EUR invoices is not confirmed.** Keez's field descriptions and its EUR - RON example have `unitPrice`
+> in RON, as below, but its create and update examples send it in EUR (`100`). Check an invoice on staging first.
 
 ```ts
 await keezApi.createInvoice({
@@ -446,6 +484,14 @@ await keezApi.createInvoice({
     ],
 });
 ```
+
+#### Upgrading from 1.4.1 or earlier
+
+- Foreign currency invoices without an exchange rate or the `*Currency` amounts now throw a `KeezError`. TypeScript does
+  not report this, because the new fields are optional.
+- A RON invoice with an `exchangeRate` and a `unitPriceCurrency` now needs `referenceCurrencyCode`.
+- Review foreign currency invoices created with the v1 format: the plain amounts were also sent as the `*Currency`
+  amounts, without an exchange rate, so a 100 EUR invoice could be issued as 482 EUR.
 
 ### Creating an invoice (v1 -- single item, legacy)
 
@@ -499,7 +545,8 @@ const filteredInvoices = await keezApi.getAllInvoices({
 const invoice = await keezApi.getInvoiceByExternalId('invoice-external-id');
 console.log(`Invoice: ${invoice.series}-${invoice.number}`);
 console.log(`Status: ${invoice.status}`);
-console.log(`Amount: ${invoice.grossAmount} ${invoice.currencyCode}`);
+// Plain amounts are in RON, except on EUR-only invoices (rate 1). EUR amounts are on the items, as `grossAmountCurrency`.
+console.log(`Amount: ${invoice.grossAmount} ${invoice.exchangeRate === 1 ? invoice.currencyCode : 'RON'}`);
 ```
 
 ### Sending invoice via email with CC/BCC
@@ -587,7 +634,7 @@ await keezApi.deleteInvoice('invoice-external-id');
 ### Error handling
 
 ```ts
-import { KeezAuthError, KeezApiError } from 'keez-invoicing';
+import { KeezAuthError, KeezApiError, KeezError } from 'keez-invoicing';
 
 try {
     const invoices = await keezApi.getAllInvoices();
@@ -596,6 +643,9 @@ try {
         console.error('Authentication failed:', error.message);
     } else if (error instanceof KeezApiError) {
         console.error('API error:', error.message, 'Status:', error.statusCode);
+    } else if (error instanceof KeezError) {
+        // The invoice was refused before it was sent, e.g. a currency amount is missing.
+        console.error('Invalid request:', error.message);
     } else {
         throw error;
     }

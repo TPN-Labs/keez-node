@@ -46,9 +46,12 @@ export interface InvoiceDetail {
 
 export interface InvoiceRequest {
     currencyCode: string;
-    /** Reference currency, e.g. 'EUR' for an invoice issued in RON but priced in EUR. */
+    /**
+     * Currency the invoice is priced in: 'EUR' for an invoice issued in RON but priced in EUR. For an invoice with
+     * EUR amounts only, set both this and `currencyCode` to 'EUR'.
+     */
     referenceCurrencyCode?: string;
-    /** Exchange rate to RON. Required when a currency other than RON is involved. */
+    /** Exchange rate to RON, or 1 for an invoice with EUR amounts only. Required on foreign currency invoices. */
     exchangeRate?: number;
     documentDate?: number;
     dueDate?: number;
@@ -61,6 +64,10 @@ export interface InvoiceRequest {
     unitPrice: number;
     unitPriceCurrency?: number;
     vatPercent: number;
+    /**
+     * This and the other plain amounts are in RON, also when `currencyCode` is 'EUR'. The foreign currency amounts go
+     * in the `*Currency` fields. Only invoices with a single foreign currency (rate 1) have plain amounts in it.
+     */
     originalNetAmount: number;
     originalVatAmount: number;
     netAmount: number;

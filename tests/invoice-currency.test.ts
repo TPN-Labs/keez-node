@@ -1,6 +1,7 @@
 import nock from 'nock';
 import { apiCreateInvoice } from '@/api/invoices/create';
 import { apiUpdateInvoice } from '@/api/invoices/update';
+import { apiGetInvoiceByExternalId } from '@/api/invoices/view';
 import { PaymentType } from '@/config/paymentType';
 import { InvoiceRequest, Partner } from '@/dto/createInvoiceRequest';
 import { InvoiceLineItem, InvoiceRequestV2 } from '@/dto/invoices';
@@ -228,14 +229,14 @@ describe.each([
             items: [{ ...eurItem, ...eurToRonLine, ...eurToRonAmounts }],
         });
 
-        expect(body).toMatchObject({ ...eurToRonHeader, netAmountCurrency: 100, grossAmountCurrency: 121 });
+        expect(body).toMatchObject({ ...eurToRonHeader, ...eurToRonAmounts });
         expect(body.invoiceDetails[0]).toMatchObject({ ...eurToRonLine, ...eurToRonAmounts });
     });
 
     it('sends the documented EUR -> EUR example', async () => {
         const body = await send({ ...eurV2, ...eurToEurHeader, items: [plainItem] });
 
-        expect(body).toMatchObject(eurToEurHeader);
+        expect(body).toMatchObject({ ...eurToEurHeader, ...plainAmounts });
         expect(body.invoiceDetails[0]).toMatchObject({ ...plainLine, ...plainAmounts });
         expect(currencyKeys(body)).toEqual([]);
     });
@@ -246,15 +247,110 @@ describe.each([
         expect(currencyKeys(body)).toEqual([]);
     });
 
-    const discounted = { ...eurItem, discountType: 'Value' as const, discountNetValue: 48.2 };
+    const discounted = {
+        ...eurItem,
+        discountType: 'Value' as const,
+        discountNetValue: 48.2,
+        discountVatValue: 0,
+        discountGrossValue: 48.2,
+    };
 
     it('requires discount amounts in currency when a discount is applied', async () => {
         await expect(send({ ...eurV2, items: [discounted] })).rejects.toThrow('items[0].discountNetValueCurrency');
     });
 
     it('sends discount amounts in currency', async () => {
-        const body = await send({ ...eurV2, items: [{ ...discounted, discountNetValueCurrency: 10 }] });
-        expect(body.invoiceDetails[0].discountNetValueCurrency).toBe(10);
+        const amounts = { discountNetValueCurrency: 10, discountVatValueCurrency: 0, discountGrossValueCurrency: 10 };
+        const body = await send({ ...eurV2, items: [{ ...discounted, ...amounts }, eurItem] });
+
+        expect(body.invoiceDetails[0]).toMatchObject(amounts);
+        expect(body.invoiceDetails[1]).not.toHaveProperty('discountNetValueCurrency');
+        expect(body).toMatchObject(amounts);
+    });
+
+    it('prefers header discount amounts given by the caller', async () => {
+        const amounts = { discountNetValueCurrency: 10, discountVatValueCurrency: 0, discountGrossValueCurrency: 10 };
+        const body = await send({ ...eurV2, items: [{ ...discounted, ...amounts }], discountNetValueCurrency: 10.01 });
+
+        expect(body).toMatchObject({ ...amounts, discountNetValueCurrency: 10.01 });
+    });
+
+    it.each(['discountNetValueCurrency', 'discountGrossValueCurrency', 'discountVatValueCurrency'])(
+        'requires %s on a discounted line, even without a RON discount amount',
+        async field => {
+            const item = {
+                ...eurItem,
+                discountType: 'Percent' as const,
+                discountPercent: 10,
+                discountNetValueCurrency: 0,
+                discountGrossValueCurrency: 0,
+                discountVatValueCurrency: 0,
+            };
+
+            await expect(send({ ...eurV2, items: [without(item, field)] })).rejects.toThrow(
+                `items[0].${field} is required`
+            );
+        }
+    );
+
+    it('requires the RON amount next to an optional amount in currency', async () => {
+        const items = [{ ...eurItem, exciseAmountCurrency: 10 }];
+
+        await expect(send({ ...eurV2, items })).rejects.toThrow('items[0].exciseAmount is required');
+    });
+
+    it('sends the RON totals next to the currency totals', async () => {
+        const body = await send({ ...eurV2, items: [eurItem, eurItem] });
+
+        expect(body).toMatchObject({ netAmount: 964, grossAmount: 964, netAmountCurrency: 200 });
+    });
+
+    it('rounds line amounts so that the header matches the lines', async () => {
+        const item = { ...eurItem, vatAmountCurrency: 2.0979 };
+        const body = await send({ ...eurV2, items: [item, item, item] });
+
+        expect(body.invoiceDetails[0].vatAmountCurrency).toBe(2.1);
+        expect(body.vatAmountCurrency).toBe(6.3);
+    });
+
+    it('adds up amounts that arrive as numeric strings', async () => {
+        const item = { ...eurItem, netAmountCurrency: '100.10' as unknown as number };
+
+        expect((await send({ ...eurV2, items: [item, item] })).netAmountCurrency).toBe(200.2);
+    });
+
+    it.each([NaN, Infinity, Number('100,00')])('rejects %s as a header or optional line amount', async value => {
+        await expect(send({ ...eurV2, grossAmountCurrency: value })).rejects.toThrow(
+            'grossAmountCurrency must be a valid number'
+        );
+        await expect(send({ ...eurV2, items: [{ ...eurItem, exciseAmountCurrency: value }] })).rejects.toThrow(
+            'items[0].exciseAmountCurrency must be a valid number'
+        );
+    });
+
+    it('rejects a RON invoice priced in EUR that does not name the currency', async () => {
+        const { exchangeRate } = eurToRonHeader;
+        const items = [{ ...plainItem, unitPriceCurrency: 50 }];
+
+        await expect(send({ ...eurV2, currencyCode: 'RON', exchangeRate, items })).rejects.toThrow(
+            'referenceCurrencyCode is required'
+        );
+    });
+
+    it.each([null, ''])('treats referenceCurrencyCode %j as not set', async code => {
+        const referenceCurrencyCode = code as unknown as string;
+        const ron = await send({
+            ...eurV2,
+            currencyCode: 'RON',
+            exchangeRate: undefined,
+            referenceCurrencyCode,
+            items: [plainItem],
+        });
+        const eur = await send({ ...eurV2, referenceCurrencyCode });
+
+        expect(ron).not.toHaveProperty('referenceCurrencyCode');
+        expect(currencyKeys(ron)).toEqual([]);
+        expect(eur.netAmountCurrency).toBe(100);
     });
 
     it('names the line that lacks a currency amount', async () => {
@@ -279,7 +375,7 @@ describe('missing currency data', () => {
         const call = apiCreateInvoice({ ...common, invoice: without(eurV1, field) });
 
         await expect(call).rejects.toThrow(KeezError);
-        await expect(call).rejects.toThrow(field);
+        await expect(call).rejects.toThrow(`${field} is required`);
         expect(scope.isDone()).toBe(false);
     });
 
@@ -291,5 +387,47 @@ describe('missing currency data', () => {
         const invoice = { ...eurV2, ...eurToEurHeader, exchangeRate: 4.82, items: [plainItem] };
 
         await expect(createdBody(invoice)).rejects.toThrow('items[0].unitPriceCurrency');
+    });
+});
+
+describe('reading and updating a foreign currency invoice', () => {
+    it('keeps the line amounts in currency', async () => {
+        nock(baseDomain)
+            .get(`${invoicesPath}/inv-1`)
+            .reply(200, {
+                ...eurV2,
+                items: undefined,
+                paymentTypeId: eurV2.paymentType,
+                invoiceDetails: [eurItem],
+            });
+        const invoice = await apiGetInvoiceByExternalId({ ...common, invoiceId: 'inv-1' });
+
+        const body = await updatedBody({ ...invoice, dueDate: 20260430, paymentType: invoice.paymentTypeId });
+
+        expect(body).toMatchObject({ dueDate: 20260430, ...eurAmounts });
+        expect(body.invoiceDetails[0]).toMatchObject({ unitPriceCurrency: 100, ...eurAmounts });
+    });
+});
+
+describe('v1 default dates', () => {
+    const ronV1 = { ...eurV1, currencyCode: 'RON', exchangeRate: undefined };
+
+    beforeEach(() => {
+        jest.useFakeTimers({ now: new Date('2026-01-31T22:30:00Z'), doNotFake: ['nextTick', 'setImmediate'] });
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it("uses today's date in Romania", async () => {
+        expect(await createdBody(ronV1)).toMatchObject({ documentDate: 20260201, dueDate: 20260201 });
+    });
+
+    it.each([
+        [20261231, 20261231],
+        [20260115, 20260201],
+    ])('for document date %i defaults the due date to %i', async (documentDate, dueDate) => {
+        expect(await createdBody({ ...ronV1, documentDate })).toMatchObject({ documentDate, dueDate });
     });
 });

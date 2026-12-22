@@ -1,17 +1,13 @@
 import axios, { AxiosInstance } from 'axios';
 import { InvoiceRequest } from '@/dto/createInvoiceRequest';
 import { InvoiceRequestV2 } from '@/dto/invoices';
+import { buildV2Body } from '@/api/invoices/buildV2Body';
 import { KeezApiError } from '@/errors/KeezError';
-import {
-    HTTP_REQUEST_TIMEOUT_MS,
-    DATE_PAD_LENGTH,
-    MONTH_INDEX_OFFSET,
-    DECIMAL_RADIX,
-    DEFAULT_INVOICE_QUANTITY,
-} from '@/config/constants';
+import { HTTP_REQUEST_TIMEOUT_MS, DEFAULT_INVOICE_QUANTITY } from '@/config/constants';
 import { MeasureUnit } from '@/config/measureUnit';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { buildV1CurrencyFields, buildV2CurrencyFields } from '@/helpers/invoiceCurrency';
+import { getCurrentDateNumber } from '@/helpers/currentDate';
+import { buildV1CurrencyFields } from '@/helpers/invoiceCurrency';
 import { safeStringify } from '@/helpers/safeStringify';
 
 interface CreateInvoiceParams {
@@ -24,30 +20,24 @@ interface CreateInvoiceParams {
     readonly logger?: KeezLogger;
 }
 
-function getCurrentDateNumber(): number {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + MONTH_INDEX_OFFSET).padStart(DATE_PAD_LENGTH, '0');
-    const day = String(now.getDate()).padStart(DATE_PAD_LENGTH, '0');
-    return parseInt(`${year}${month}${day}`, DECIMAL_RADIX);
-}
-
 function isV2Invoice(invoice: InvoiceRequest | InvoiceRequestV2): invoice is InvoiceRequestV2 {
     return 'items' in invoice && Array.isArray((invoice as InvoiceRequestV2).items);
 }
 
 function buildV1Body(inv: InvoiceRequest) {
     const currentDate = getCurrentDateNumber();
+    const documentDate = inv.documentDate ?? currentDate;
     const exciseAmount = inv.exciseAmount ?? 0;
     const currencyFields = buildV1CurrencyFields(inv);
 
     return {
         series: inv.series,
-        documentDate: inv.documentDate ?? currentDate,
-        dueDate: inv.dueDate ?? currentDate,
+        documentDate,
+        // Keez refuses a due date before the document date.
+        dueDate: inv.dueDate ?? Math.max(documentDate, currentDate),
         vatOnCollection: inv.vatOnCollection ?? false,
         currencyCode: inv.currencyCode,
-        referenceCurrencyCode: inv.referenceCurrencyCode,
+        referenceCurrencyCode: inv.referenceCurrencyCode || undefined,
         exchangeRate: inv.exchangeRate,
         originalNetAmount: inv.originalNetAmount,
         originalVatAmount: inv.originalVatAmount,
@@ -84,56 +74,6 @@ function buildV1Body(inv: InvoiceRequest) {
                 ...currencyFields.line,
             },
         ],
-    };
-}
-
-function buildV2Body(inv: InvoiceRequestV2) {
-    const currencyFields = buildV2CurrencyFields(inv);
-    const invoiceDetails = inv.items.map((item, index) => ({
-        itemExternalId: item.itemExternalId,
-        measureUnitId: item.measureUnitId,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        vatPercent: item.vatPercent,
-        originalNetAmount: item.originalNetAmount,
-        originalVatAmount: item.originalVatAmount,
-        netAmount: item.netAmount,
-        vatAmount: item.vatAmount,
-        grossAmount: item.grossAmount,
-        exciseAmount: item.exciseAmount ?? 0,
-        discountType: item.discountType,
-        discountPercent: item.discountPercent,
-        discountValueOnNet: item.discountValueOnNet,
-        discountNetValue: item.discountNetValue,
-        discountGrossValue: item.discountGrossValue,
-        discountVatValue: item.discountVatValue,
-        description: item.description,
-        ...currencyFields.lines[index],
-    }));
-
-    return {
-        series: inv.series,
-        documentDate: inv.documentDate,
-        dueDate: inv.dueDate,
-        currencyCode: inv.currencyCode,
-        paymentTypeId: inv.paymentType,
-        vatOnCollection: inv.vatOnCollection ?? false,
-        referenceCurrencyCode: inv.referenceCurrencyCode,
-        exchangeRate: inv.exchangeRate,
-        ...currencyFields.header,
-        notes: inv.notes,
-        partner: {
-            isLegalPerson: inv.partner.isLegalPerson,
-            partnerName: inv.partner.partnerName,
-            identificationNumber: inv.partner.identificationNumber,
-            countryCode: inv.partner.countryCode,
-            countryName: inv.partner.countryName,
-            countyCode: inv.partner.countyCode,
-            countyName: inv.partner.countyName,
-            cityName: inv.partner.cityName,
-            addressDetails: inv.partner.addressDetails,
-        },
-        invoiceDetails,
     };
 }
 
