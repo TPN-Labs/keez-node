@@ -11,6 +11,7 @@ import {
 } from '@/config/constants';
 import { MeasureUnit } from '@/config/measureUnit';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
+import { buildV1CurrencyFields, buildV2CurrencyFields } from '@/helpers/invoiceCurrency';
 import { safeStringify } from '@/helpers/safeStringify';
 
 interface CreateInvoiceParams {
@@ -38,7 +39,7 @@ function isV2Invoice(invoice: InvoiceRequest | InvoiceRequestV2): invoice is Inv
 function buildV1Body(inv: InvoiceRequest) {
     const currentDate = getCurrentDateNumber();
     const exciseAmount = inv.exciseAmount ?? 0;
-    const unitPriceCurrency = inv.unitPriceCurrency ?? inv.unitPrice;
+    const currencyFields = buildV1CurrencyFields(inv);
 
     return {
         series: inv.series,
@@ -46,18 +47,15 @@ function buildV1Body(inv: InvoiceRequest) {
         dueDate: inv.dueDate ?? currentDate,
         vatOnCollection: inv.vatOnCollection ?? false,
         currencyCode: inv.currencyCode,
+        referenceCurrencyCode: inv.referenceCurrencyCode,
+        exchangeRate: inv.exchangeRate,
         originalNetAmount: inv.originalNetAmount,
-        originalNetAmountCurrency: inv.originalNetAmount,
         originalVatAmount: inv.originalVatAmount,
-        originalVatAmountCurrency: inv.originalVatAmount,
         netAmount: inv.netAmount,
-        netAmountCurrency: inv.netAmount,
         vatAmount: inv.vatAmount,
-        vatAmountCurrency: inv.vatAmount,
         grossAmount: inv.grossAmount,
-        grossAmountCurrency: inv.grossAmount,
         exciseAmount: exciseAmount,
-        exciseAmountCurrency: exciseAmount,
+        ...currencyFields.header,
         paymentTypeId: inv.paymentType,
         partner: {
             isLegalPerson: inv.partner.isLegalPerson,
@@ -76,32 +74,26 @@ function buildV1Body(inv: InvoiceRequest) {
                 measureUnitId: inv.measureUnitId ?? MeasureUnit.PIECE,
                 quantity: inv.quantity ?? DEFAULT_INVOICE_QUANTITY,
                 unitPrice: inv.unitPrice,
-                unitPriceCurrency: unitPriceCurrency,
                 vatPercent: inv.vatPercent,
                 originalNetAmount: inv.originalNetAmount,
-                originalNetAmountCurrency: inv.originalNetAmount,
                 originalVatAmount: inv.originalVatAmount,
-                originalVatAmountCurrency: inv.originalVatAmount,
                 netAmount: inv.netAmount,
-                netAmountCurrency: inv.netAmount,
                 vatAmount: inv.vatAmount,
-                vatAmountCurrency: inv.vatAmount,
                 grossAmount: inv.grossAmount,
-                grossAmountCurrency: inv.grossAmount,
                 exciseAmount: exciseAmount,
-                exciseAmountCurrency: exciseAmount,
+                ...currencyFields.line,
             },
         ],
     };
 }
 
 function buildV2Body(inv: InvoiceRequestV2) {
-    const invoiceDetails = inv.items.map(item => ({
+    const currencyFields = buildV2CurrencyFields(inv);
+    const invoiceDetails = inv.items.map((item, index) => ({
         itemExternalId: item.itemExternalId,
         measureUnitId: item.measureUnitId,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
-        unitPriceCurrency: item.unitPriceCurrency ?? item.unitPrice,
         vatPercent: item.vatPercent,
         originalNetAmount: item.originalNetAmount,
         originalVatAmount: item.originalVatAmount,
@@ -116,6 +108,7 @@ function buildV2Body(inv: InvoiceRequestV2) {
         discountGrossValue: item.discountGrossValue,
         discountVatValue: item.discountVatValue,
         description: item.description,
+        ...currencyFields.lines[index],
     }));
 
     return {
@@ -125,7 +118,9 @@ function buildV2Body(inv: InvoiceRequestV2) {
         currencyCode: inv.currencyCode,
         paymentTypeId: inv.paymentType,
         vatOnCollection: inv.vatOnCollection ?? false,
+        referenceCurrencyCode: inv.referenceCurrencyCode,
         exchangeRate: inv.exchangeRate,
+        ...currencyFields.header,
         notes: inv.notes,
         partner: {
             isLegalPerson: inv.partner.isLegalPerson,

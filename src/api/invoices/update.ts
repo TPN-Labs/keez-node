@@ -3,6 +3,7 @@ import { InvoiceRequestV2 } from '@/dto/invoices';
 import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
+import { buildV2CurrencyFields } from '@/helpers/invoiceCurrency';
 import { safeStringify } from '@/helpers/safeStringify';
 
 interface UpdateInvoiceParams {
@@ -21,12 +22,12 @@ export async function apiUpdateInvoice(params: UpdateInvoiceParams): Promise<voi
     const client = params.httpClient ?? axios;
     const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/invoices/${params.invoiceId}`;
 
-    const invoiceDetails = params.invoice.items.map(item => ({
+    const currencyFields = buildV2CurrencyFields(params.invoice);
+    const invoiceDetails = params.invoice.items.map((item, index) => ({
         itemExternalId: item.itemExternalId,
         measureUnitId: item.measureUnitId,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
-        unitPriceCurrency: item.unitPriceCurrency ?? item.unitPrice,
         vatPercent: item.vatPercent,
         originalNetAmount: item.originalNetAmount,
         originalVatAmount: item.originalVatAmount,
@@ -41,6 +42,7 @@ export async function apiUpdateInvoice(params: UpdateInvoiceParams): Promise<voi
         discountGrossValue: item.discountGrossValue,
         discountVatValue: item.discountVatValue,
         description: item.description,
+        ...currencyFields.lines[index],
     }));
 
     const body = {
@@ -50,7 +52,9 @@ export async function apiUpdateInvoice(params: UpdateInvoiceParams): Promise<voi
         currencyCode: params.invoice.currencyCode,
         paymentTypeId: params.invoice.paymentType,
         vatOnCollection: params.invoice.vatOnCollection ?? false,
+        referenceCurrencyCode: params.invoice.referenceCurrencyCode,
         exchangeRate: params.invoice.exchangeRate,
+        ...currencyFields.header,
         notes: params.invoice.notes,
         partner: {
             isLegalPerson: params.invoice.partner.isLegalPerson,

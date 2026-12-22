@@ -46,6 +46,10 @@ export interface InvoiceDetail {
 
 export interface InvoiceRequest {
     currencyCode: string;
+    /** Reference currency, e.g. 'EUR' for an invoice issued in RON but priced in EUR. */
+    referenceCurrencyCode?: string;
+    /** Exchange rate to RON. Required when a currency other than RON is involved. */
+    exchangeRate?: number;
     documentDate?: number;
     dueDate?: number;
     itemId: string;
@@ -63,5 +67,11 @@ export interface InvoiceRequest {
     vatAmount: number;
     grossAmount: number;
     exciseAmount?: number;
+    originalNetAmountCurrency?: number;
+    originalVatAmountCurrency?: number;
+    netAmountCurrency?: number;
+    vatAmountCurrency?: number;
+    grossAmountCurrency?: number;
+    exciseAmountCurrency?: number;
     vatOnCollection?: boolean;
 }

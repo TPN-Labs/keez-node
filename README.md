@@ -265,6 +265,15 @@ import {
 | `measureUnitId` | `number` | No | Measure unit ID |
 | `quantity` | `number` | No | Quantity |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
+| `referenceCurrencyCode` | `string` | No | Currency the invoice is priced in, when it differs from `currencyCode` |
+| `exchangeRate` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `unitPriceCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `originalNetAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `originalVatAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `netAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `vatAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `grossAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `exciseAmountCurrency` | `number` | No | Required for foreign currency invoices with excise |
 
 ### InvoiceRequestV2 (multi-item, recommended)
 
@@ -278,7 +287,14 @@ import {
 | `partner` | `Partner` | Yes | Partner/client details |
 | `items` | `InvoiceLineItem[]` | Yes | Invoice line items |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
-| `exchangeRate` | `number` | No | Exchange rate |
+| `referenceCurrencyCode` | `string` | No | Currency the invoice is priced in, when it differs from `currencyCode` |
+| `exchangeRate` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `originalNetAmountCurrency` | `number` | No | Defaults to the total of the lines |
+| `originalVatAmountCurrency` | `number` | No | Defaults to the total of the lines |
+| `netAmountCurrency` | `number` | No | Defaults to the total of the lines |
+| `vatAmountCurrency` | `number` | No | Defaults to the total of the lines |
+| `grossAmountCurrency` | `number` | No | Defaults to the total of the lines |
+| `exciseAmountCurrency` | `number` | No | Defaults to the total of the lines |
 | `notes` | `string` | No | Invoice notes |
 
 ### InvoiceLineItem
@@ -295,7 +311,16 @@ import {
 | `netAmount` | `number` | Yes | Net amount |
 | `vatAmount` | `number` | Yes | VAT amount |
 | `grossAmount` | `number` | Yes | Gross amount |
-| `unitPriceCurrency` | `number` | No | Unit price in currency |
+| `unitPriceCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `originalNetAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `originalVatAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `netAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `vatAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `grossAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `exciseAmountCurrency` | `number` | No | Required for foreign currency invoices with excise |
+| `discountNetValueCurrency` | `number` | No | Required for foreign currency invoices with a discount |
+| `discountGrossValueCurrency` | `number` | No | Required for foreign currency invoices with a discount |
+| `discountVatValueCurrency` | `number` | No | Required for foreign currency invoices with a discount |
 | `exciseAmount` | `number` | No | Excise amount |
 | `discountType` | `'Percent' \| 'Value'` | No | Discount type |
 | `discountPercent` | `number` | No | Discount percentage |
@@ -374,6 +399,52 @@ const invoiceId = await keezApi.createInvoice({
     ],
 });
 console.log(`Created invoice with external ID: ${invoiceId}`);
+```
+
+### Foreign currency invoices
+
+Keez keeps two sets of amounts: the plain fields (`netAmount`, ...) in RON and the `*Currency` fields
+(`netAmountCurrency`, ...) in the foreign currency, linked by `exchangeRate`. Three setups are supported:
+
+| Setup | `currencyCode` | `referenceCurrencyCode` | `exchangeRate` | `*Currency` amounts |
+|-------|----------------|-------------------------|----------------|---------------------|
+| EUR invoice with RON equivalents | `'EUR'` | -- | RON rate | Required |
+| RON invoice priced in EUR | `'RON'` | `'EUR'` | RON rate | Required |
+| EUR-only invoice, plain fields in EUR | `'EUR'` | `'EUR'` | `1` | Not sent |
+
+A `KeezError` is thrown before calling Keez when the exchange rate or a required amount is missing.
+On RON-only invoices the `*Currency` fields are never sent.
+
+```ts
+await keezApi.createInvoice({
+    series: 'INV',
+    documentDate: 20260328,
+    dueDate: 20260328,
+    currencyCode: 'EUR',
+    exchangeRate: 4.82,
+    paymentType: PaymentType.BANK_TRANSFER,
+    partner,
+    items: [
+        {
+            itemExternalId: 'KEEZ_ITEM_ID',
+            measureUnitId: 1,
+            quantity: 1,
+            unitPrice: 482,
+            unitPriceCurrency: 100,
+            vatPercent: 0,
+            originalNetAmount: 482,
+            originalNetAmountCurrency: 100,
+            originalVatAmount: 0,
+            originalVatAmountCurrency: 0,
+            netAmount: 482,
+            netAmountCurrency: 100,
+            vatAmount: 0,
+            vatAmountCurrency: 0,
+            grossAmount: 482,
+            grossAmountCurrency: 100,
+        },
+    ],
+});
 ```
 
 ### Creating an invoice (v1 -- single item, legacy)
