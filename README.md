@@ -501,7 +501,7 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 | Class | Description |
 |-------|-------------|
 | `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and`, an ID that is empty, not a string, or contains a slash where it is part of the URL, or a missing or invalid email recipient |
-| `KeezAuthError` | Authentication errors (extends `KeezError`) |
+| `KeezAuthError` | Authentication errors (extends `KeezError`), including a successful token response without a usable token |
 | `KeezApiError` | API request errors (extends `KeezError`) |
 
 For a failed HTTP request, `originalError` is a plain object without the request headers and body, also available as the standard `cause`:
