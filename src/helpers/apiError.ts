@@ -26,8 +26,9 @@ export function toApiError(error: unknown, context: ApiErrorContext): KeezApiErr
     const errorMessage = describe(error);
     log.error(`${logPrefix}: ${errorMessage}`);
     const message = `${failure}: ${errorMessage}`;
-    if (!error.response) {
-        return new KeezNetworkError(message, undefined, error, { operation });
+    // A request with a successful status only fails when the rest of the response is lost or unreadable
+    if (!error.response || isSuccessful(error.response.status)) {
+        return new KeezNetworkError(message, error.response?.status, error, { operation });
     }
     const responseBody = decodeBody(error.response.data);
     return new KeezApiError(message, error.response.status, error, {
@@ -35,6 +36,10 @@ export function toApiError(error: unknown, context: ApiErrorContext): KeezApiErr
         responseBody,
         ...parseErrorBody(responseBody),
     });
+}
+
+function isSuccessful(status: number): boolean {
+    return status >= 200 && status < 300;
 }
 
 /** Reads the Keez error model. Proxies in front of Keez answer with other bodies, so no field is certain. */

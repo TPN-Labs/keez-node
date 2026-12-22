@@ -1,5 +1,7 @@
+import { createServer } from 'http';
+import { AddressInfo } from 'net';
 import nock from 'nock';
-import { AxiosError } from 'axios';
+import axios, { AxiosError } from 'axios';
 import { apiCreateItem } from '@/api/items';
 import { MeasureUnit } from '@/config/measureUnit';
 import { InvoiceRequestV2 } from '@/dto/invoices';
@@ -173,6 +175,40 @@ describe('Structured error fields', () => {
 
         expect(error).toBeInstanceOf(KeezNetworkError);
         expect(error.originalError).toMatchObject({ code: 'ECONNABORTED' });
+    });
+
+    describe('connection lost while the response is being received', () => {
+        /** Sends the status and part of the body, then drops the connection. */
+        async function cutOff(status: number) {
+            const server = createServer((request, response) => {
+                request.resume();
+                response.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': '1000' });
+                response.write('{"externalId"', () => response.destroy());
+            });
+            await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+            try {
+                const baseDomain = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+                const params = { baseDomain, appId: 'a', appClientId: 'c', bearerToken: 't', item };
+                return await catchError(apiCreateItem({ ...params, httpClient: axios.create({ proxy: false }) }));
+            } finally {
+                await new Promise(resolve => server.close(resolve));
+            }
+        }
+
+        it('should throw a KeezNetworkError after a successful status, since the write was probably applied', async () => {
+            const error = await cutOff(200);
+
+            expect(error).toBeInstanceOf(KeezNetworkError);
+            expect(error.statusCode).toBe(200);
+            expect(error.operation).toBe('items.create');
+        });
+
+        it('should keep the KeezApiError after an error status, since Keez rejected the request', async () => {
+            const error = await cutOff(400);
+
+            expect(error).not.toBeInstanceOf(KeezNetworkError);
+            expect(error.statusCode).toBe(400);
+        });
     });
 
     it.each([

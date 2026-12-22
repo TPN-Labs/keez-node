@@ -68,8 +68,9 @@ export class KeezApiError extends KeezError {
 }
 
 /**
- * No response was received, e.g. because of a timeout or a lost connection.
+ * No complete response was received, e.g. because of a timeout or a lost connection.
  * Keez may still have applied the request, so check before you repeat a write.
+ * `statusCode` is only set when the connection was lost after a successful status had arrived.
  */
 export class KeezNetworkError extends KeezApiError {
     constructor(message: string, statusCode?: number, originalError?: unknown, fields?: KeezApiErrorFields) {

@@ -505,7 +505,7 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 | `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and`, an ID that is empty, not a string, or contains a slash where it is part of the URL, or a missing or invalid email recipient |
 | `KeezAuthError` | Authentication errors (extends `KeezError`), including a successful token response without a usable token |
 | `KeezApiError` | API request errors (extends `KeezError`) |
-| `KeezNetworkError` | No response was received, e.g. after a timeout or a lost connection (extends `KeezApiError`) |
+| `KeezNetworkError` | No complete response was received, e.g. after a timeout or a lost connection (extends `KeezApiError`). `statusCode` is only set when the connection was lost after a successful status had arrived |
 
 `KeezApiError` has these properties in addition to `statusCode`. All but `operation` are `undefined` when Keez does not send them:
 
@@ -810,7 +810,7 @@ try {
         console.error('Authentication failed:', error.message);
     } else if (error instanceof KeezNetworkError) {
         // Checked before KeezApiError, which it extends. A write may have been applied.
-        console.error('No response from Keez:', error.operation, error.message);
+        console.error('No complete response from Keez:', error.operation, error.message);
     } else if (error instanceof KeezApiError) {
         console.error('API error:', error.message, 'Status:', error.statusCode, 'Keez error ID:', error.errorId);
     } else if (error instanceof KeezError) {
