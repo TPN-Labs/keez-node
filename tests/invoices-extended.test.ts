@@ -196,4 +196,11 @@ describe('Keez API Invoices Extended', () => {
             expect(result).toBeInstanceOf(Buffer);
         });
     });
+
+    it('should encode reserved characters in invoice IDs', async () => {
+        const path = `/api/v1.0/public-api/${clientEid}/invoices/..%2FINV%231`;
+        nock(baseDomain).get(`${path}/pdf`).reply(200, 'pdf');
+
+        await expect(keezApi.downloadInvoicePdf('../INV#1')).resolves.toEqual(Buffer.from('pdf'));
+    });
 });

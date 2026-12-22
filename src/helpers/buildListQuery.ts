@@ -23,10 +23,10 @@ interface ListParams extends PaginationParams {
  */
 export function buildListQuery(params: ListParams, conditions: ReadonlyArray<FilterCondition>): string {
     const query = new URLSearchParams();
-    if (params.offset !== undefined) {
+    if (params.offset != null) {
         query.append('offset', params.offset.toString());
     }
-    if (params.count !== undefined) {
+    if (params.count != null) {
         query.append('count', params.count.toString());
     }
 
@@ -50,9 +50,10 @@ export function buildListQuery(params: ListParams, conditions: ReadonlyArray<Fil
 }
 
 function formatCondition({ option, target, value }: FilterCondition): string {
+    // Whole words are matched with Unicode lookarounds because \b treats letters such as "ș" as boundaries.
     // Keez splits on "and" in any letter case, documents no way to escape it, and
     // silently drops the part after it, so the call would return wrong records.
-    if (/\sAND(\s|$)/i.test(String(value))) {
+    if (/(?<![\p{L}\p{N}_])and(?![\p{L}\p{N}_])/iu.test(String(value))) {
         throw new KeezError(`Invalid "${option}" filter: Keez filter values cannot contain the word "and"`);
     }
     return `${target}:${value}`;

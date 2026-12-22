@@ -46,7 +46,7 @@ export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItem
         // Unlike invoices, items come as a bare array without any paging details
         const data = response.data.map(toItemResponse);
         const first = filterParams?.offset ?? 0;
-        const isPaginated = Boolean(filterParams?.offset || filterParams?.count);
+        const isPaginated = filterParams?.offset != null || filterParams?.count != null;
 
         return {
             first,

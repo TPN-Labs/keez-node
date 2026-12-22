@@ -294,8 +294,8 @@ Filters match exactly and are combined with `AND`.
 | `exciseValue` | `number` | If `hasExcise` | Excise value, up to 6 decimals |
 | `isStockable` | `boolean` | No | Whether the item can be used in the stock module |
 
-`UpdateItemRequest` replaces the whole item: it takes the same fields, but `isActive` is required, and omitting `code` makes Keez generate a new one.
-`PatchItemRequest` takes any subset of the `UpdateItemRequest` fields except `measureUnitId`: Keez only changes the unit on a full update, so use `updateItem` for that.
+`UpdateItemRequest` replaces the whole item: it takes the same fields, but `isActive` and `code` are required. Pass the current `code` to keep it; `undefined` makes Keez generate a new one. Make sure the ID exists: Keez documents creating items through the same endpoint, so an unknown ID may create a new item instead of failing.
+`PatchItemRequest` takes any subset of the `UpdateItemRequest` fields except `measureUnitId`: Keez only changes the unit on a full update, so use `updateItem` for that. A patch without any supported field throws a `KeezError`.
 
 `createItem` always creates a new item and ignores an `externalId` on the object you pass, so a fetched item can be copied. To choose the ID yourself, use `createItemWithId`.
 
@@ -309,9 +309,11 @@ Filters match exactly and are combined with `AND`.
 > | `vatPercent`, `vatCategoryCode`, `vatExemptionReason` | Removed. The VAT rate follows from `categoryExternalId` |
 > | `itemDescription`, `measureUnitName`, `createdAt`, `updatedAt` | Removed. Keez does not have them |
 >
-> - `categoryExternalId` and `currencyCode` are required to create or update an item, and `updateItem` also requires `isActive`.
+> - `categoryExternalId` and `currencyCode` are required to create or update an item, and `updateItem` also requires `isActive` and `code`.
 > - `patchItem` no longer accepts `measureUnitId`.
 > - `AllItemsResponse.recordsCount` is optional.
+> - Invoice and item filters are now applied by Keez; before, they were ignored and the full list was returned.
+> - `InvoiceFilterParams.status` only accepts `'Valid'`, `'Draft'` or `'Canceled'`.
 
 ### ItemResponse
 
@@ -402,7 +404,7 @@ For a global discount, Keez requires every line to carry the same discount setti
 
 | Class | Description |
 |-------|-------------|
-| `KeezError` | Base error class with `statusCode` and `originalError` properties |
+| `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and` |
 | `KeezAuthError` | Authentication errors (extends `KeezError`) |
 | `KeezApiError` | API request errors (extends `KeezError`) |
 
@@ -594,7 +596,7 @@ await keezApi.deleteInvoice('invoice-external-id');
 ### Error handling
 
 ```ts
-import { KeezAuthError, KeezApiError } from 'keez-invoicing';
+import { KeezError, KeezAuthError, KeezApiError } from 'keez-invoicing';
 
 try {
     const invoices = await keezApi.getAllInvoices();
@@ -603,6 +605,8 @@ try {
         console.error('Authentication failed:', error.message);
     } else if (error instanceof KeezApiError) {
         console.error('API error:', error.message, 'Status:', error.statusCode);
+    } else if (error instanceof KeezError) {
+        console.error('Invalid request:', error.message);
     } else {
         throw error;
     }

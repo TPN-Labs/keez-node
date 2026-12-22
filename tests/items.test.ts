@@ -2,7 +2,7 @@ import nock from 'nock';
 import { KeezApi } from '@/keezApi';
 import { ItemCategory } from '@/config/itemCategory';
 import { MeasureUnit } from '@/config/measureUnit';
-import { CreateItemRequest, ItemResponse, UpdateItemRequest } from '@/dto/items';
+import { CreateItemRequest, ItemResponse, PatchItemRequest, UpdateItemRequest } from '@/dto/items';
 
 // Fields follow the public Keez item model. The list is a bare array and a patch needs
 // measureUnitId, as observed on staging (see PR #159):
@@ -80,7 +80,7 @@ describe('Keez API Items', () => {
             await expect(keezApi.getAllItems()).resolves.toEqual({ first: 0, last: -1, recordsCount: 0, data: [] });
         });
 
-        it.each([{ offset: 10, count: 1 }, { offset: 10 }, { count: 1 }])(
+        it.each([{ offset: 10, count: 1 }, { offset: 10 }, { count: 1 }, { count: 0 }, { offset: 0 }])(
             'should not report a total for the page %j',
             async page => {
                 nock(baseDomain).get(itemsPath).query(page).reply(200, [keezItem]);
@@ -226,6 +226,21 @@ describe('Keez API Items', () => {
         expect(nock.isDone()).toBe(true);
     });
 
+    it.each(['', '.', '..'])('should reject the ID %j, which would target another resource', async id => {
+        const message = 'Invalid external ID';
+        await expect(keezApi.getItemByExternalId(id)).rejects.toThrow(message);
+        await expect(keezApi.updateItem(id, keezItemResponse)).rejects.toThrow(message);
+        await expect(keezApi.patchItem(id, { name: 'x' })).rejects.toThrow(message);
+        await expect(keezApi.getInvoiceByExternalId(id)).rejects.toThrow(message);
+        await expect(keezApi.downloadInvoicePdf(id)).rejects.toThrow(message);
+    });
+
+    it('should report the cause when Keez answers with an unexpected body', async () => {
+        nock(baseDomain).get(itemsPath).reply(200, '<html></html>');
+
+        await expect(keezApi.getAllItems()).rejects.toThrow(/Failed to get all items: .*map is not a function/);
+    });
+
     describe('updateItem', () => {
         it('should put the documented body', async () => {
             const captured = captureBody('put', `${itemsPath}/item-123`);
@@ -283,5 +298,28 @@ describe('Keez API Items', () => {
 
             expect(captured.body).toEqual({ ...patch, measureUnitId: MeasureUnit.HOUR });
         });
+
+        it('should send a placeholder unit for an item without one', async () => {
+            nock(baseDomain)
+                .get(`${itemsPath}/item-123`)
+                .reply(200, { ...keezItem, measureUnitId: undefined });
+            const captured = captureBody('patch', `${itemsPath}/item-123`);
+
+            await keezApi.patchItem('item-123', { isActive: false });
+
+            expect(captured.body).toEqual({ isActive: false, measureUnitId: MeasureUnit.PIECE });
+        });
+
+        it.each([{}, { name: undefined }, { unitPrice: 175 }, { itemName: 'Old field' }, { measureUnitId: 2 }])(
+            'should reject a patch without supported fields before any item request: %j',
+            async patch => {
+                const read = nock(baseDomain).get(`${itemsPath}/item-123`).reply(200, keezItem);
+
+                await expect(keezApi.patchItem('item-123', patch as PatchItemRequest)).rejects.toThrow(
+                    'no supported fields'
+                );
+                expect(read.isDone()).toBe(false);
+            }
+        );
     });
 });

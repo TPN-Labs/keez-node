@@ -3,6 +3,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { DOWNLOAD_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { encodePathId } from '@/helpers/encodePathId';
 
 interface DownloadPdfParams {
     readonly baseDomain: string;
@@ -17,7 +18,7 @@ interface DownloadPdfParams {
 export async function apiDownloadInvoicePdf(params: DownloadPdfParams): Promise<Buffer> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/invoices/${params.invoiceId}/pdf`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/invoices/${encodePathId(params.invoiceId)}/pdf`;
 
     try {
         const response = await client.get(url, {

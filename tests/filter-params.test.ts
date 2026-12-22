@@ -1,5 +1,6 @@
 import nock from 'nock';
 import { KeezApi } from '@/keezApi';
+import { InvoiceFilterParams } from '@/dto/invoices';
 import { ItemFilterParams } from '@/dto/items';
 
 describe('Filter Parameters Tests', () => {
@@ -135,7 +136,7 @@ describe('Filter Parameters Tests', () => {
             expect(result.data).toHaveLength(1);
         });
 
-        it.each(['SMITH AND SONS', 'Smith and Sons', 'SMITH AND'])(
+        it.each(['SMITH AND SONS', 'Smith and Sons', 'SMITH AND', 'And Co SRL', 'and', 'SMITH AND, SONS'])(
             'should reject the filter value "%s" because it contains the AND separator',
             async partnerName => {
                 const listRequest = nock(baseDomain)
@@ -151,10 +152,21 @@ describe('Filter Parameters Tests', () => {
         it('should accept filter values that contain "and" only inside a word', async () => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices`)
-                .query({ filter: 'partnerName[like]:BRAND ANDREI' })
+                .query({ filter: 'partnerName[like]:BRAND ANDREI ȘAND ANDȚ' })
                 .reply(200, mockInvoicesResponse);
 
-            const result = await keezApi.getAllInvoices({ partnerName: 'BRAND ANDREI' });
+            const result = await keezApi.getAllInvoices({ partnerName: 'BRAND ANDREI ȘAND ANDȚ' });
+            expect(result.data).toHaveLength(1);
+        });
+
+        it('should ignore null options passed by untyped callers', async () => {
+            nock(baseDomain)
+                .get(`/api/v1.0/public-api/${clientEid}/invoices`)
+                .query({ filter: 'documentDate[gte]:20250101' })
+                .reply(200, mockInvoicesResponse);
+
+            const params = { fromDate: 20250101, toDate: null, partnerName: null, offset: null, count: null };
+            const result = await keezApi.getAllInvoices(params as unknown as InvoiceFilterParams);
             expect(result.data).toHaveLength(1);
         });
 

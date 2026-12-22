@@ -237,6 +237,7 @@ describe('Error Handling Tests', () => {
                 await expect(
                     keezApi.updateItem('item-123', {
                         name: 'Updated Item',
+                        code: 'UI001',
                         measureUnitId: MeasureUnit.PIECE,
                         currencyCode: 'RON',
                         categoryExternalId: 'MISCSRV',
@@ -253,6 +254,7 @@ describe('Error Handling Tests', () => {
                 await expect(
                     keezApi.updateItem('non-existent', {
                         name: 'Updated Item',
+                        code: 'UI001',
                         measureUnitId: MeasureUnit.PIECE,
                         currencyCode: 'RON',
                         categoryExternalId: 'MISCSRV',

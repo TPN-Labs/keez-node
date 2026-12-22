@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { KeezApi } from '@/keezApi';
-import { InvoiceFilterParams } from '@/dto/invoices';
+import { InvoiceFilterParams, InvoiceStatus } from '@/dto/invoices';
 import { ItemFilterParams } from '@/dto/items';
 
 // Read-only checks against the Keez staging environment. jest.config.cjs leaves
@@ -38,7 +38,12 @@ describe('List filters on Keez staging', () => {
         const value = rows
             .map(row => row[property] as T)
             .find(
-                candidate => candidate !== undefined && candidate !== '' && !rows.every(row => matches(row, candidate))
+                candidate =>
+                    candidate !== undefined &&
+                    candidate !== '' &&
+                    // The library rejects values containing the word "and".
+                    !/\band\b/i.test(String(candidate)) &&
+                    !rows.every(row => matches(row, candidate))
             );
         if (value === undefined) {
             throw new Error(`Staging data has no "${property}" value that would narrow the list`);
@@ -91,4 +96,36 @@ describe('List filters on Keez staging', () => {
         },
         60_000
     );
+
+    it('applies a date range and a status together', async () => {
+        const dates = invoices.map(row => Number(row.documentDate)).sort((a, b) => a - b);
+        // Cutting off both ends shows whether Keez applies both bounds on the same property.
+        const fromDate = dates.find(date => date > dates[0]);
+        const toDate = [...dates].reverse().find(date => date < dates[dates.length - 1]);
+        if (fromDate === undefined || toDate === undefined || fromDate > toDate) {
+            throw new Error('Staging data needs invoices on at least three different dates');
+        }
+        const inRange = invoices.filter(
+            row => Number(row.documentDate) >= fromDate && Number(row.documentDate) <= toDate
+        );
+        const status = inRange[0].status as InvoiceStatus;
+
+        const result = await keezApi.getAllInvoices({ fromDate, toDate, status });
+
+        expect(ids(result.data)).toEqual(ids(inRange.filter(row => row.status === status)));
+    }, 60_000);
+
+    it('applies order and count together', async () => {
+        const newest = invoices
+            .map(row => Number(row.documentDate))
+            .sort((a, b) => b - a)
+            .slice(0, 2);
+
+        const result = await keezApi.getAllInvoices({
+            order: [{ property: 'documentDate', direction: 'DESC' }],
+            count: 2,
+        });
+
+        expect(result.data.map(invoice => invoice.documentDate)).toEqual(newest);
+    }, 60_000);
 });

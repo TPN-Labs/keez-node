@@ -4,6 +4,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { encodePathId } from '@/helpers/encodePathId';
 import { toItemResponse } from './itemMapper';
 
 interface GetItemByIdParams {
@@ -19,7 +20,7 @@ interface GetItemByIdParams {
 export async function apiGetItemById(params: GetItemByIdParams): Promise<ItemResponse> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${encodeURIComponent(params.itemId)}`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${encodePathId(params.itemId)}`;
 
     try {
         const response = await client.get<ItemResponse>(url, {
