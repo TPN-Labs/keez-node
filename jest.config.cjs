@@ -6,7 +6,7 @@ const vm = require('node:vm');
 if (typeof vm.SourceTextModule?.prototype.hasAsyncGraph !== 'function') {
     console.error(
         `The tests need Node.js 24.9 or newer, started with --experimental-vm-modules. This is Node.js ${process.versions.node}.\n` +
-            'Switch version (for example with `nvm use`) and run the tests through the npm scripts, such as `npm test`.\n' +
+            'Switch version (for example with `nvm install`) and run the tests through the npm scripts, such as `npm test`.\n' +
             'Only development needs this version. The published package supports the range in "engines" in package.json.'
     );
     process.exit(1);
