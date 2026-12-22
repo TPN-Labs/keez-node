@@ -32,6 +32,11 @@ import {
 } from './dto/items';
 import { KeezLogger, noopLogger } from './helpers/keezLogger';
 import { createHttpClient } from './http/createHttpClient';
+import { KeezApiError } from './errors/KeezError';
+
+const UNAUTHORIZED_STATUS = 401;
+
+type CommonParams = Awaited<ReturnType<KeezApi['getCommonParams']>>;
 
 export class KeezApi {
     private readonly appId: string;
@@ -139,22 +144,49 @@ export class KeezApi {
         };
     }
 
+    /**
+     * Run an API call. Keez can reject a token before it expires locally, so on a 401 the
+     * call is repeated once with a new token. This is safe for every method, because an
+     * unauthorized request was never processed. A second 401 is thrown.
+     */
+    private async request<T>(call: (commonParams: CommonParams) => Promise<T>): Promise<T> {
+        const commonParams = await this.getCommonParams();
+        try {
+            return await call(commonParams);
+        } catch (error) {
+            const isUnauthorized = error instanceof KeezApiError && error.statusCode === UNAUTHORIZED_STATUS;
+            // After setLive, a new token would be for the other environment
+            if (!isUnauthorized || commonParams.baseDomain !== this.getBaseDomain()) throw error;
+
+            this.logger.warn('Keez rejected the token, repeating the request once with a new one');
+            // Another call may have replaced the rejected token already
+            if (this.authToken === commonParams.bearerToken) {
+                this.authResponse = null;
+                this.authToken = null;
+            }
+            const bearerToken = await this.ensureValidToken();
+            return call({ ...commonParams, bearerToken });
+        }
+    }
+
     // ==================== INVOICE METHODS (kept for backward compatibility) ====================
 
     public async getAllInvoices(params?: InvoiceFilterParams) {
-        const commonParams = await this.getCommonParams();
-        return apiGetAllInvoices({
-            ...commonParams,
-            filterParams: params,
-        });
+        return this.request(commonParams =>
+            apiGetAllInvoices({
+                ...commonParams,
+                filterParams: params,
+            })
+        );
     }
 
     public async getInvoiceByExternalId(invoiceExternalId: string) {
-        const commonParams = await this.getCommonParams();
-        return apiGetInvoiceByExternalId({
-            ...commonParams,
-            invoiceId: invoiceExternalId,
-        });
+        return this.request(commonParams =>
+            apiGetInvoiceByExternalId({
+                ...commonParams,
+                invoiceId: invoiceExternalId,
+            })
+        );
     }
 
     public async sendInvoice(email: string, invoiceExternalId: string): Promise<string>;
@@ -163,19 +195,13 @@ export class KeezApi {
         emailOrParams: string | SendInvoiceEmailParams,
         invoiceExternalId: string
     ): Promise<string> {
-        const commonParams = await this.getCommonParams();
-        if (typeof emailOrParams === 'string') {
-            return apiSendInvoice({
+        return this.request(commonParams =>
+            apiSendInvoice({
                 ...commonParams,
-                clientMail: emailOrParams,
+                ...(typeof emailOrParams === 'string' ? { clientMail: emailOrParams } : { emailParams: emailOrParams }),
                 invoiceId: invoiceExternalId,
-            });
-        }
-        return apiSendInvoice({
-            ...commonParams,
-            emailParams: emailOrParams,
-            invoiceId: invoiceExternalId,
-        });
+            })
+        );
     }
 
     /**
@@ -185,86 +211,96 @@ export class KeezApi {
     public async createInvoice(invoiceParams: InvoiceRequest): Promise<string>;
     public async createInvoice(invoiceParams: InvoiceRequestV2): Promise<string>;
     public async createInvoice(invoiceParams: InvoiceRequest | InvoiceRequestV2) {
-        const commonParams = await this.getCommonParams();
-        return apiCreateInvoice({
-            ...commonParams,
-            invoice: invoiceParams,
-        });
+        return this.request(commonParams =>
+            apiCreateInvoice({
+                ...commonParams,
+                invoice: invoiceParams,
+            })
+        );
     }
 
     public async validateInvoice(invoiceExternalId: string) {
-        const commonParams = await this.getCommonParams();
-        return apiValidateInvoice({
-            ...commonParams,
-            invoiceId: invoiceExternalId,
-        });
+        return this.request(commonParams =>
+            apiValidateInvoice({
+                ...commonParams,
+                invoiceId: invoiceExternalId,
+            })
+        );
     }
 
     public async updateInvoice(invoiceId: string, invoice: InvoiceRequestV2): Promise<void> {
-        const commonParams = await this.getCommonParams();
-        return apiUpdateInvoice({
-            ...commonParams,
-            invoiceId,
-            invoice,
-        });
+        return this.request(commonParams =>
+            apiUpdateInvoice({
+                ...commonParams,
+                invoiceId,
+                invoice,
+            })
+        );
     }
 
     public async deleteInvoice(invoiceId: string): Promise<void> {
-        const commonParams = await this.getCommonParams();
-        return apiDeleteInvoice({
-            ...commonParams,
-            invoiceId,
-        });
+        return this.request(commonParams =>
+            apiDeleteInvoice({
+                ...commonParams,
+                invoiceId,
+            })
+        );
     }
 
     public async submitInvoiceToEfactura(invoiceId: string): Promise<string> {
-        const commonParams = await this.getCommonParams();
-        return apiSubmitEfactura({
-            ...commonParams,
-            invoiceId,
-        });
+        return this.request(commonParams =>
+            apiSubmitEfactura({
+                ...commonParams,
+                invoiceId,
+            })
+        );
     }
 
     public async cancelInvoice(invoiceId: string): Promise<void> {
-        const commonParams = await this.getCommonParams();
-        return apiCancelInvoice({
-            ...commonParams,
-            invoiceId,
-        });
+        return this.request(commonParams =>
+            apiCancelInvoice({
+                ...commonParams,
+                invoiceId,
+            })
+        );
     }
 
     public async downloadInvoicePdf(invoiceId: string): Promise<Buffer> {
-        const commonParams = await this.getCommonParams();
-        return apiDownloadInvoicePdf({
-            ...commonParams,
-            invoiceId,
-        });
+        return this.request(commonParams =>
+            apiDownloadInvoicePdf({
+                ...commonParams,
+                invoiceId,
+            })
+        );
     }
 
     // ==================== ITEM METHODS (kept for backward compatibility) ====================
 
     public async getAllItems(params?: ItemFilterParams): Promise<AllItemsResponse> {
-        const commonParams = await this.getCommonParams();
-        return apiGetAllItems({
-            ...commonParams,
-            filterParams: params,
-        });
+        return this.request(commonParams =>
+            apiGetAllItems({
+                ...commonParams,
+                filterParams: params,
+            })
+        );
     }
 
     public async getItemByExternalId(itemId: string): Promise<ItemResponse> {
-        const commonParams = await this.getCommonParams();
-        return apiGetItemById({
-            ...commonParams,
-            itemId,
-        });
+        return this.request(commonParams =>
+            apiGetItemById({
+                ...commonParams,
+                itemId,
+            })
+        );
     }
 
     public async createItem(item: CreateItemRequest): Promise<string> {
-        const commonParams = await this.getCommonParams();
-        return apiCreateItem({
-            ...commonParams,
-            item,
-        });
+        return this.request(commonParams =>
+            apiCreateItem({
+                ...commonParams,
+                item,
+            })
+        );
     }
 
     /**
@@ -272,12 +308,13 @@ export class KeezApi {
      * so an existing item with this ID is overwritten.
      */
     public async createItemWithId(externalId: string, item: CreateItemRequest): Promise<string> {
-        const commonParams = await this.getCommonParams();
-        return apiCreateItemWithId({
-            ...commonParams,
-            externalId,
-            item,
-        });
+        return this.request(commonParams =>
+            apiCreateItemWithId({
+                ...commonParams,
+                externalId,
+                item,
+            })
+        );
     }
 
     /**
@@ -285,21 +322,23 @@ export class KeezApi {
      * same endpoint, so an unknown ID may create a new item instead of failing.
      */
     public async updateItem(itemId: string, item: UpdateItemRequest): Promise<void> {
-        const commonParams = await this.getCommonParams();
-        return apiUpdateItem({
-            ...commonParams,
-            itemId,
-            item,
-        });
+        return this.request(commonParams =>
+            apiUpdateItem({
+                ...commonParams,
+                itemId,
+                item,
+            })
+        );
     }
 
     public async patchItem(itemId: string, item: PatchItemRequest): Promise<void> {
-        const commonParams = await this.getCommonParams();
-        return apiPatchItem({
-            ...commonParams,
-            itemId,
-            item,
-        });
+        return this.request(commonParams =>
+            apiPatchItem({
+                ...commonParams,
+                itemId,
+                item,
+            })
+        );
     }
 }
 
