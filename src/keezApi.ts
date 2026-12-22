@@ -164,7 +164,8 @@ export class KeezApi {
             if (signal?.aborted) throw new CanceledError();
             return await rejectOnAbort(this.ensureValidToken(), signal);
         } catch (error) {
-            throw error instanceof CanceledError ? new KeezApiError('Request canceled', undefined, error) : error;
+            if (!(error instanceof CanceledError)) throw error;
+            throw new KeezApiError('Request canceled', undefined, error, { operation: 'auth.token' });
         }
     }
 

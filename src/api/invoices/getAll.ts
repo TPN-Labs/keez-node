@@ -1,9 +1,9 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { AllInvoicesResponse } from '@/dto/allInvoicesResponse';
-import { KeezApiError } from '@/errors/KeezError';
 import { InvoiceFilterParams } from '@/dto/invoices';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage, toUnexpectedResponseError } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
+import { toUnexpectedResponseError } from '@/helpers/errorMessage';
 import { buildListQuery } from '@/helpers/buildListQuery';
 import { encodeClientEid } from '@/helpers/encodePathId';
 
@@ -43,16 +43,22 @@ export async function apiGetAllInvoices(params: GetAllInvoicesParams): Promise<A
             signal: params.signal,
         });
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getErrorMessage(error);
-            log.error(`Error getting all invoices: ${errorMessage}`);
-            throw new KeezApiError(`Failed to get all invoices: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezApiError(`Failed to get all invoices: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'invoices.getAll',
+            failure: 'Failed to get all invoices',
+            logPrefix: 'Error getting all invoices',
+            log,
+        });
     }
 
     if (!Array.isArray(response.data?.data)) {
-        throw toUnexpectedResponseError('Failed to get all invoices', 'an invoice list without data', response, log);
+        throw toUnexpectedResponseError(
+            'invoices.getAll',
+            'Failed to get all invoices',
+            'an invoice list without data',
+            response,
+            log
+        );
     }
     // Passed on as Keez sent it, so fields missing from the types still reach the caller.
     return response.data;

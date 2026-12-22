@@ -1,8 +1,8 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { InvoiceResponse, Item } from '@/dto/invoiceResponse';
-import { KeezApiError } from '@/errors/KeezError';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage, toUnexpectedResponseError } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
+import { toUnexpectedResponseError } from '@/helpers/errorMessage';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 
 interface ViewInvoiceParams {
@@ -32,16 +32,17 @@ export async function apiGetInvoiceByExternalId(params: ViewInvoiceParams): Prom
             signal: params.signal,
         });
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getErrorMessage(error);
-            log.error(`Error getting invoice (id: ${params.invoiceId}): ${errorMessage}`);
-            throw new KeezApiError(`Failed to get invoice details: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezApiError(`Failed to get invoice details: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'invoices.getById',
+            failure: 'Failed to get invoice details',
+            logPrefix: `Error getting invoice (id: ${params.invoiceId})`,
+            log,
+        });
     }
 
     if (!Array.isArray(response.data?.invoiceDetails)) {
         throw toUnexpectedResponseError(
+            'invoices.getById',
             'Failed to get invoice details',
             'an invoice without invoiceDetails',
             response,

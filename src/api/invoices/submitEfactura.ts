@@ -1,7 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
-import { KeezApiError } from '@/errors/KeezError';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
 import { encodeClientEid } from '@/helpers/encodePathId';
 import { requireId } from '@/helpers/requireId';
 
@@ -41,15 +40,11 @@ export async function apiSubmitEfactura(params: SubmitEfacturaParams): Promise<s
 
         return response.data.uploadIndex || response.data.externalId || 'SUBMITTED';
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getErrorMessage(error);
-            log.error(`Error submitting to eFactura (${params.invoiceId}): ${errorMessage}`);
-            throw new KeezApiError(
-                `Failed to submit invoice to eFactura: ${errorMessage}`,
-                error.response?.status,
-                error
-            );
-        }
-        throw new KeezApiError(`Failed to submit invoice to eFactura: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'invoices.submitEfactura',
+            failure: 'Failed to submit invoice to eFactura',
+            logPrefix: `Error submitting to eFactura (${params.invoiceId})`,
+            log,
+        });
     }
 }

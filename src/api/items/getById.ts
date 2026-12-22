@@ -1,8 +1,8 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { ItemResponse } from '@/dto/items';
-import { KeezApiError } from '@/errors/KeezError';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage, toUnexpectedResponseError } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
+import { toUnexpectedResponseError } from '@/helpers/errorMessage';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 import { toItemResponse } from './itemMapper';
 
@@ -31,16 +31,22 @@ export async function apiGetItemById(params: GetItemByIdParams): Promise<ItemRes
             signal: params.signal,
         });
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getErrorMessage(error);
-            log.error(`Error getting item by ID (${params.itemId}): ${errorMessage}`);
-            throw new KeezApiError(`Failed to get item by ID: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezApiError(`Failed to get item by ID: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'items.getById',
+            failure: 'Failed to get item by ID',
+            logPrefix: `Error getting item by ID (${params.itemId})`,
+            log,
+        });
     }
 
     if (!response.data || typeof response.data !== 'object' || Array.isArray(response.data)) {
-        throw toUnexpectedResponseError('Failed to get item by ID', 'an item that is not an object', response, log);
+        throw toUnexpectedResponseError(
+            'items.getById',
+            'Failed to get item by ID',
+            'an item that is not an object',
+            response,
+            log
+        );
     }
     return toItemResponse(response.data);
 }

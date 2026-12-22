@@ -1,5 +1,5 @@
 export { KeezApi } from './keezApi';
-export { KeezError, KeezAuthError, KeezApiError } from './errors/KeezError';
+export { KeezError, KeezAuthError, KeezApiError, KeezNetworkError, KeezErrorDetail } from './errors/KeezError';
 
 // Config
 export { PaymentType } from './config/paymentType';

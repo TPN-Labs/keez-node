@@ -111,7 +111,7 @@ controller.abort();
 await keezApi.getInvoiceByExternalId('INVOICE_ID', { signal: AbortSignal.timeout(10_000) });
 ```
 
-A canceled call throws a `KeezApiError` whose `originalError.code` is `'ERR_CANCELED'`. Canceling does not undo a request that was already sent: Keez may still apply it.
+A canceled call throws a `KeezApiError`, not a `KeezNetworkError`, whose `originalError.code` is `'ERR_CANCELED'`. Canceling does not undo a request that was already sent: Keez may still apply it.
 
 ## API Reference
 
@@ -273,6 +273,8 @@ import {
     KeezError,
     KeezAuthError,
     KeezApiError,
+    KeezNetworkError,
+    KeezErrorDetail,
 } from 'keez-invoicing';
 ```
 
@@ -579,6 +581,22 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 | `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and`, an ID that is empty, not a string, or contains a slash where it is part of the URL, or a missing or invalid email recipient |
 | `KeezAuthError` | Authentication errors (extends `KeezError`), including a successful token response without a usable token |
 | `KeezApiError` | API request errors (extends `KeezError`) |
+| `KeezNetworkError` | No complete response was received, e.g. after a timeout or a lost connection (extends `KeezApiError`). `statusCode` is only set when the connection was lost after a successful status had arrived |
+
+`KeezApiError` has these properties in addition to `statusCode`. All but `operation` are `undefined` when Keez does not send them:
+
+| Property | Description |
+|----------|-------------|
+| `operation` | The request that failed, e.g. `invoices.create`. `patchItem` reads the item first, so it can also fail with `items.getById`. It is `auth.token` when the call was canceled while waiting for a token, before it was sent |
+| `code` | Keez `Code`, as a string |
+| `errorId` | Keez `Id`. Quote it when you contact Keez support |
+| `moment` | Keez `Moment`, as Keez sent it |
+| `details` | Keez `errors`, a list of `{ code?, message? }` |
+| `responseBody` | The whole body of the error response, which can include invoice or partner details |
+
+After a `KeezNetworkError`, Keez may still have applied the request. Before you repeat a write, such as creating an
+invoice, check whether it went through. The same applies to a `KeezApiError` with `statusCode` 502, 503 or 504, which
+comes from a gateway in front of Keez.
 
 For a failed HTTP request, `originalError` is a plain object without the request headers and body, also available as the standard `cause`:
 
@@ -592,7 +610,7 @@ For a failed HTTP request, `originalError` is a plain object without the request
 
 When Keez rejects an invoice, the message of the error thrown by `createInvoice` and `validateInvoice` contains every
 reason Keez gives, e.g. `Failed to create invoice: Erori de validare;Articolul (item-id) nu exista!`. The error codes are in
-`originalError.responseData`.
+`details`.
 
 When Keez answers a read with a successful status but an unusable body, such as an invoice list without `data` or a PDF
 download that is empty or an HTML page, a `KeezApiError` is thrown with that status as `statusCode`. Its message, which
@@ -870,15 +888,18 @@ await keezApi.deleteInvoice('invoice-external-id');
 ### Error handling
 
 ```ts
-import { KeezAuthError, KeezApiError, KeezError } from 'keez-invoicing';
+import { KeezAuthError, KeezApiError, KeezError, KeezNetworkError } from 'keez-invoicing';
 
 try {
     const invoices = await keezApi.getAllInvoices();
 } catch (error) {
     if (error instanceof KeezAuthError) {
         console.error('Authentication failed:', error.message);
+    } else if (error instanceof KeezNetworkError) {
+        // Checked before KeezApiError, which it extends. A write may have been applied.
+        console.error('No complete response from Keez:', error.operation, error.message);
     } else if (error instanceof KeezApiError) {
-        console.error('API error:', error.message, 'Status:', error.statusCode);
+        console.error('API error:', error.message, 'Status:', error.statusCode, 'Keez error ID:', error.errorId);
     } else if (error instanceof KeezError) {
         // The call was refused before it was sent, e.g. a currency amount is missing.
         console.error('Invalid request:', error.message);
