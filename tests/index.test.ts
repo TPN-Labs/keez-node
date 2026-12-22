@@ -329,6 +329,51 @@ describe('apiCreateInvoice', () => {
         expect(result).toBe('new-invoice-ext-id');
     });
 
+    test('should send every partner field for v1 (single-item) invoices', async () => {
+        const partner = {
+            addressDetails: 'Test Address',
+            cityName: 'Bucharest',
+            countryCode: 'RO',
+            countryName: 'Romania',
+            countyCode: 'RO.B',
+            countyName: 'Bucharest',
+            identificationNumber: '12345678',
+            isLegalPerson: true,
+            partnerName: 'Test Partner',
+        };
+        let sentBody: { partner?: unknown } = {};
+
+        nock(STAGING_DOMAIN)
+            .post('/api/v1.0/public-api/test-client-eid/invoices', (body: { partner?: unknown }) => {
+                sentBody = body;
+                return true;
+            })
+            .reply(201, { externalId: 'new-invoice-ext-id' });
+
+        await apiCreateInvoice({
+            baseDomain: STAGING_DOMAIN,
+            appId: 'test-app-id',
+            appClientId: 'test-client-eid',
+            bearerToken: 'test-token',
+            invoice: {
+                series: 'PDI',
+                currencyCode: 'RON',
+                unitPrice: 100,
+                vatPercent: 19,
+                originalNetAmount: 100,
+                originalVatAmount: 19,
+                netAmount: 100,
+                vatAmount: 19,
+                grossAmount: 119,
+                paymentType: PaymentType.BANK_TRANSFER,
+                partner,
+                itemId: 'item-ext-1',
+            },
+        });
+
+        expect(sentBody.partner).toEqual(partner);
+    });
+
     test('should create invoice with custom date and quantity', async () => {
         const mockResponse = {
             externalId: 'new-invoice-ext-id-2',
