@@ -1,4 +1,4 @@
-import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosInstance, AxiosError, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger } from '@/helpers/keezLogger';
 
@@ -13,7 +13,17 @@ const RETRYABLE_STATUS_CODES = [429, 502, 503, 504];
 const IDEMPOTENT_METHODS = ['get', 'head', 'options', 'put', 'delete'];
 const RATE_LIMIT_STATUS = 429;
 
-interface RetryableConfig extends InternalAxiosRequestConfig {
+interface RetryOptions {
+    /**
+     * Retry this request like an idempotent one, whatever its method and `retryNonIdempotentRequests`.
+     * Only for requests that are safe to repeat. `maxRetries` and the retryable statuses still apply.
+     */
+    retryAlways?: boolean;
+}
+
+export type RetryableRequestConfig = AxiosRequestConfig & RetryOptions;
+
+interface RetryableConfig extends InternalAxiosRequestConfig, RetryOptions {
     retryCount?: number;
 }
 
@@ -48,6 +58,7 @@ export function createHttpClient(options: CreateHttpClientOptions): AxiosInstanc
         const method = (config.method ?? 'get').toLowerCase();
         const isRetryableMethod =
             (options.retryNonIdempotentRequests ?? false) ||
+            (config.retryAlways ?? false) ||
             IDEMPOTENT_METHODS.includes(method) ||
             status === RATE_LIMIT_STATUS;
 
