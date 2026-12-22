@@ -170,4 +170,109 @@ describe.each([
         expect(body).not.toHaveProperty('discountType');
         expect(body).not.toHaveProperty('discountPercent');
     });
+
+    // The documented line-discount bodies send discountValueOnNet on the header, without a discountType.
+    test('should send the discountValueOnNet shared by the discounted lines', async () => {
+        const discounted = { discountType: 'Percent', discountPercent: 25, discountNetValue: 28.75 } as const;
+        const shared = await send(invoice([line({ ...discounted, discountValueOnNet: true }), line()]));
+        const mixed = await send(
+            invoice([
+                line({ ...discounted, discountValueOnNet: true }),
+                line({ ...discounted, discountValueOnNet: false }),
+            ])
+        );
+
+        expect(shared.discountValueOnNet).toBe(true);
+        expect(shared).not.toHaveProperty('discountType');
+        expect(mixed).not.toHaveProperty('discountValueOnNet');
+    });
+
+    test('should round line amounts and sum the rounded lines', async () => {
+        const unrounded = line({ netAmount: 9.99, vatAmount: 9.99 * 0.21, grossAmount: 9.99 * 1.21 });
+        const body = await send(invoice([unrounded, unrounded, unrounded]));
+
+        expect(body).toMatchObject({ netAmount: 29.97, vatAmount: 6.3, grossAmount: 36.27 });
+        expect((body.invoiceDetails as Body[])[0]).toMatchObject({
+            netAmount: 9.99,
+            vatAmount: 2.1,
+            grossAmount: 12.09,
+        });
+    });
+
+    test.each([1, -1])('should round half cents away from zero (sign %i)', async sign => {
+        const body = await send(
+            invoice([line({ netAmount: sign * 7.5, vatAmount: sign * 1.575, grossAmount: sign * 9.075 })])
+        );
+
+        expect(body).toMatchObject({ netAmount: sign * 7.5, vatAmount: sign * 1.58, grossAmount: sign * 9.08 });
+    });
+
+    test('should leave out totals of amounts that a line lacks', async () => {
+        const simplified = { itemExternalId: 'item-1', quantity: 2, unitPrice: 50 } as InvoiceLineItem;
+
+        for (const items of [[simplified], [line(), simplified]]) {
+            const body = await send(invoice(items));
+            for (const total of ['originalNetAmount', 'originalVatAmount', 'netAmount', 'vatAmount', 'grossAmount']) {
+                expect(body).not.toHaveProperty(total);
+            }
+        }
+    });
+
+    test('should add up amounts that arrive as numeric strings', async () => {
+        const row = (netAmount: string) => line({ netAmount: netAmount as unknown as number });
+
+        expect((await send(invoice([row('100'), row('50')]))).netAmount).toBe(150);
+        expect((await send(invoice([row('100.10'), row('50.20')]))).netAmount).toBe(150.3);
+    });
+
+    test('should send every field under its Keez name', async () => {
+        const discount = { discountType: 'Percent', discountPercent: 10, discountValueOnNet: true } as const;
+        const amounts = {
+            originalNetAmount: 30,
+            originalVatAmount: 6.3,
+            netAmount: 27,
+            vatAmount: 5.67,
+            grossAmount: 32.67,
+            exciseAmount: 1.25,
+            discountNetValue: 3,
+            discountVatValue: 0.63,
+            discountGrossValue: 3.63,
+        };
+        const item = line({
+            ...discount,
+            ...amounts,
+            quantity: 2,
+            unitPrice: 15,
+            unitPriceCurrency: 3,
+            description: 'Sprint 12',
+        });
+        const request = invoice([item], { ...discount, notes: 'PO 4711', vatOnCollection: true, exchangeRate: 5 });
+
+        expect(await send(request)).toEqual({
+            series: 'INV',
+            documentDate: 20250101,
+            dueDate: 20250115,
+            currencyCode: 'RON',
+            paymentTypeId: PaymentType.BANK_TRANSFER,
+            vatOnCollection: true,
+            exchangeRate: 5,
+            comments: 'PO 4711',
+            ...discount,
+            ...amounts,
+            partner: request.partner,
+            invoiceDetails: [
+                {
+                    itemExternalId: 'item-1',
+                    measureUnitId: 1,
+                    quantity: 2,
+                    unitPrice: 15,
+                    unitPriceCurrency: 3,
+                    vatPercent: 21,
+                    ...discount,
+                    ...amounts,
+                    itemDescription: 'Sprint 12',
+                },
+            ],
+        });
+    });
 });
