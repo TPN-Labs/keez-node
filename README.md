@@ -985,6 +985,10 @@ try {
 }
 ```
 
+## Changelog
+
+See [CHANGELOG.md](https://github.com/TPN-Labs/keez-node/blob/main/CHANGELOG.md).
+
 ## Contributing
 
 Contributions, issues and feature requests are welcome!

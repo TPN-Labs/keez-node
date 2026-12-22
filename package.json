@@ -19,9 +19,10 @@
     },
     "scripts": {
         "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
-        "format": "prettier --write \"src/**/*.(js|ts)\"",
-        "lint": "eslint src",
-        "lint:fix": "eslint src --fix",
+        "format": "prettier --write \"{src,tests}/**/*.{js,ts}\"",
+        "format:check": "prettier --check \"{src,tests}/**/*.{js,ts}\"",
+        "lint": "eslint src tests",
+        "lint:fix": "eslint src tests --fix",
         "postversion": "git push && git push --tags",
         "prepare": "npm run build",
         "prepublishOnly": "npm test && npm run lint",
@@ -29,11 +30,11 @@
         "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.cjs",
         "test:ci": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage --ci --maxWorkers=2",
         "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
-        "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testPathPatterns=e2e",
         "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testPathPatterns=integration",
-        "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testPathPatterns=unit",
+        "test:package": "node scripts/smoke-test-package.mjs",
         "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
-        "version": "npm run format && git add -A src"
+        "typecheck": "tsc --noEmit",
+        "version": "npm run format && git add -A src tests"
     },
     "repository": {
         "type": "git",
