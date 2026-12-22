@@ -317,6 +317,8 @@ Both contain every field Keez returns, including fields the types do not declare
 - Plain amounts are in RON, except on EUR-only invoices. On other foreign currency invoices, `getInvoiceByExternalId` also returns the `*Currency` amounts, on the invoice and on each line. `getAllInvoices` never returns them.
 - `isStorno` is only on list rows: `true` on storno invoices, `false` or missing on others.
 - To pass a fetched invoice to `updateInvoice`, copy `paymentTypeId` to `paymentType`, `comments` to `notes` and each `itemDescription` to `description`.
+- Set `storno` again on every `updateInvoice` call for a storno invoice. Keez does not return it, and an update without it removes the reference to the reversed invoice.
+- To create a new invoice from a fetched one, remove its `number`, which is now sent to Keez. Otherwise the copy asks for a number that is already in use.
 
 > **Type changes after 1.4.1:** fields that Keez can leave out are now optional: `referenceCurrencyCode`, `exciseAmount` and the discount fields; `countyCode` and `addressDetails` on `Partner`, also in requests, where Keez only requires them for some partners; `itemDescription`, `unVatCategory` and `unVatExemptionReason` on the lines. They could already be `undefined` before.
 
@@ -419,6 +421,9 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | `paymentType` | `PaymentType` | Yes | Payment type |
 | `partner` | `Partner \| PartnerReference` | Yes | Partner/client details |
 | `items` | `InvoiceLineItem[]` | Yes | Invoice line items |
+| `number` | `number` | No | Defaults to the next number of the series, or to 1 in a new series. Set it to choose the first number of a new series, or to [avoid duplicate invoices](#avoiding-duplicate-invoices). An update without it keeps the current number |
+| `storno` | `InvoiceStorno` | No | The invoice that this one reverses, see [Storno invoices](#storno-invoices) |
+| `supplierLocation` | `boolean` | No | Whether the place of supply is in Romania |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
 | `referenceCurrencyCode` | `string` | No | Currency the invoice is priced in. Required for RON invoices priced in a foreign currency, and for EUR-only invoices, where it equals `currencyCode`. See [Foreign currency invoices](#foreign-currency-invoices) |
 | `exchangeRate` | `number` | No | Required for foreign currency invoices (`1` for EUR-only invoices), see [Foreign currency invoices](#foreign-currency-invoices) |
@@ -438,6 +443,42 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 
 Line amounts are rounded to 2 decimals, and the invoice-level totals (net, VAT, gross, excise and discount values) are the sums of the rounded lines. A net, VAT or gross total is left out if a line lacks that amount.
 For a global discount, Keez requires every line to carry the same discount settings as the invoice, along with its own discount values.
+
+#### Avoiding duplicate invoices
+
+After a timeout or a network error on `createInvoice`, you cannot tell whether Keez created the invoice, and repeating the call can create a second one. Set `number` to prevent this: Keez rejects a number that is already used in the series, so a repeated call throws a `KeezApiError` instead of creating a duplicate. This also makes `retryNonIdempotentRequests` safe for invoices, although a retry can then throw even though the first attempt created the invoice. Find that invoice with `getAllInvoices({ series })` and its number.
+
+Keez accepts any unused number, including one that leaves a gap, and continues the series from the highest one. An `externalId` does not help: the Keez docs list it for invoices, but Keez ignores it and generates its own.
+
+#### Storno invoices
+
+Set `storno` to the series, number and date (YYYYMMDD) of the reversed invoice, and make the quantities and amounts negative. Unit prices stay positive.
+
+```ts
+await keezApi.createInvoice({
+    series: 'SERIE',
+    documentDate: 20260328,
+    dueDate: 20260328,
+    currencyCode: 'RON',
+    paymentType: PaymentType.BANK_TRANSFER,
+    storno: { series: 'SERIE', number: 10, date: 20240215 },
+    partner: { externalId: 'KEEZ_PARTNER_ID' },
+    items: [
+        {
+            itemExternalId: 'KEEZ_ITEM_ID',
+            measureUnitId: MeasureUnit.PIECE,
+            quantity: -2,
+            unitPrice: 50,
+            vatPercent: 21,
+            originalNetAmount: -100,
+            originalVatAmount: -21,
+            netAmount: -100,
+            vatAmount: -21,
+            grossAmount: -121,
+        },
+    ],
+});
+```
 
 ### InvoiceLineItem
 
