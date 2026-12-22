@@ -40,6 +40,8 @@ export class KeezApi {
     private authResponse: AuthResponse | null = null;
     private authToken: string | null = null;
     private isLive: boolean;
+    /** Incremented on every mode change, so that a token refresh can tell it is outdated. */
+    private modeVersion = 0;
     private readonly logger: KeezLogger;
     private readonly httpClient: AxiosInstance;
     private refreshPromise: Promise<void> | null = null;
@@ -72,52 +74,66 @@ export class KeezApi {
     /**
      * Set live mode. Clears any cached auth tokens to prevent
      * a staging token from being used against production.
+     *
+     * A call still waiting for its token when the mode changes is sent to the new environment.
      */
     public setLive(mode: boolean) {
         if (this.isLive !== mode) {
             this.isLive = mode;
+            this.modeVersion += 1;
             this.authResponse = null;
             this.authToken = null;
+            this.refreshPromise = null;
         }
     }
 
     /** @internal */
     async ensureValidToken(): Promise<string> {
-        if (!this.authToken || !this.authResponse || this.authResponse.expires_at < Date.now()) {
-            this.logger.info('Token is invalid or expired, refreshing');
-            await this.refreshToken();
-        }
-        return this.authToken!;
+        return (await this.getCommonParams()).bearerToken;
     }
 
-    private async refreshToken(): Promise<void> {
-        // Mutex: if a refresh is already in progress, wait for it instead of firing another
-        if (this.refreshPromise) {
-            await this.refreshPromise;
-            return;
-        }
-
-        this.refreshPromise = this.doRefreshToken();
-        try {
-            await this.refreshPromise;
-        } finally {
-            this.refreshPromise = null;
-        }
+    private hasValidToken(): boolean {
+        return !!this.authToken && !!this.authResponse && !(this.authResponse.expires_at < Date.now());
     }
 
     private async doRefreshToken(): Promise<void> {
-        const authResponse = await apiGenerateToken({
-            baseDomain: this.getBaseDomain(),
-            appId: this.appId,
-            apiSecret: this.apiSecret,
-            logger: this.logger,
-        });
-        this.authResponse = authResponse;
-        this.authToken = authResponse.access_token;
+        const startedAt = this.modeVersion;
+        try {
+            const authResponse = await apiGenerateToken({
+                baseDomain: this.getBaseDomain(),
+                appId: this.appId,
+                apiSecret: this.apiSecret,
+                logger: this.logger,
+            });
+            if (startedAt === this.modeVersion) {
+                this.authResponse = authResponse;
+                this.authToken = authResponse.access_token;
+            }
+        } catch (error) {
+            // A failure of the previous environment says nothing about the current one
+            if (startedAt === this.modeVersion) throw error;
+        } finally {
+            // After a mode change, refreshPromise may already belong to a newer refresh
+            if (startedAt === this.modeVersion) this.refreshPromise = null;
+        }
     }
 
-    /** @internal */
-    getCommonParams() {
+    /**
+     * Get the parameters every request needs, refreshing the token first if necessary.
+     * The domain and the token are read together, with no `await` in between, so that
+     * `setLive` cannot pair the domain of one environment with the token of the other.
+     * @internal
+     */
+    async getCommonParams() {
+        while (!this.hasValidToken()) {
+            this.logger.info('Token is invalid or expired, refreshing');
+            const startedAt = this.modeVersion;
+            // If a refresh is already in progress, wait for it instead of firing another
+            this.refreshPromise ??= this.doRefreshToken();
+            await this.refreshPromise;
+            // Only a mode change calls for another attempt, not a token that is already expired
+            if (startedAt === this.modeVersion) break;
+        }
         return {
             baseDomain: this.getBaseDomain(),
             appId: this.appId,
@@ -131,17 +147,17 @@ export class KeezApi {
     // ==================== INVOICE METHODS (kept for backward compatibility) ====================
 
     public async getAllInvoices(params?: InvoiceFilterParams) {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiGetAllInvoices({
-            ...this.getCommonParams(),
+            ...commonParams,
             filterParams: params,
         });
     }
 
     public async getInvoiceByExternalId(invoiceExternalId: string) {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiGetInvoiceByExternalId({
-            ...this.getCommonParams(),
+            ...commonParams,
             invoiceId: invoiceExternalId,
         });
     }
@@ -152,16 +168,16 @@ export class KeezApi {
         emailOrParams: string | SendInvoiceEmailParams,
         invoiceExternalId: string
     ): Promise<string> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         if (typeof emailOrParams === 'string') {
             return apiSendInvoice({
-                ...this.getCommonParams(),
+                ...commonParams,
                 clientMail: emailOrParams,
                 invoiceId: invoiceExternalId,
             });
         }
         return apiSendInvoice({
-            ...this.getCommonParams(),
+            ...commonParams,
             emailParams: emailOrParams,
             invoiceId: invoiceExternalId,
         });
@@ -174,58 +190,58 @@ export class KeezApi {
     public async createInvoice(invoiceParams: InvoiceRequest): Promise<string>;
     public async createInvoice(invoiceParams: InvoiceRequestV2): Promise<string>;
     public async createInvoice(invoiceParams: InvoiceRequest | InvoiceRequestV2) {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiCreateInvoice({
-            ...this.getCommonParams(),
+            ...commonParams,
             invoice: invoiceParams,
         });
     }
 
     public async validateInvoice(invoiceExternalId: string) {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiValidateInvoice({
-            ...this.getCommonParams(),
+            ...commonParams,
             invoiceId: invoiceExternalId,
         });
     }
 
     public async updateInvoice(invoiceId: string, invoice: InvoiceRequestV2): Promise<void> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiUpdateInvoice({
-            ...this.getCommonParams(),
+            ...commonParams,
             invoiceId,
             invoice,
         });
     }
 
     public async deleteInvoice(invoiceId: string): Promise<void> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiDeleteInvoice({
-            ...this.getCommonParams(),
+            ...commonParams,
             invoiceId,
         });
     }
 
     public async submitInvoiceToEfactura(invoiceId: string): Promise<string> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiSubmitEfactura({
-            ...this.getCommonParams(),
+            ...commonParams,
             invoiceId,
         });
     }
 
     public async cancelInvoice(invoiceId: string): Promise<void> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiCancelInvoice({
-            ...this.getCommonParams(),
+            ...commonParams,
             invoiceId,
         });
     }
 
     public async downloadInvoicePdf(invoiceId: string): Promise<Buffer> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiDownloadInvoicePdf({
-            ...this.getCommonParams(),
+            ...commonParams,
             invoiceId,
         });
     }
@@ -233,25 +249,25 @@ export class KeezApi {
     // ==================== ITEM METHODS (kept for backward compatibility) ====================
 
     public async getAllItems(params?: ItemFilterParams): Promise<AllItemsResponse> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiGetAllItems({
-            ...this.getCommonParams(),
+            ...commonParams,
             filterParams: params,
         });
     }
 
     public async getItemByExternalId(itemId: string): Promise<ItemResponse> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiGetItemById({
-            ...this.getCommonParams(),
+            ...commonParams,
             itemId,
         });
     }
 
     public async createItem(item: CreateItemRequest): Promise<string> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiCreateItem({
-            ...this.getCommonParams(),
+            ...commonParams,
             item,
         });
     }
@@ -261,9 +277,9 @@ export class KeezApi {
      * so an existing item with this ID is overwritten.
      */
     public async createItemWithId(externalId: string, item: CreateItemRequest): Promise<string> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiCreateItemWithId({
-            ...this.getCommonParams(),
+            ...commonParams,
             externalId,
             item,
         });
@@ -274,18 +290,18 @@ export class KeezApi {
      * same endpoint, so an unknown ID may create a new item instead of failing.
      */
     public async updateItem(itemId: string, item: UpdateItemRequest): Promise<void> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiUpdateItem({
-            ...this.getCommonParams(),
+            ...commonParams,
             itemId,
             item,
         });
     }
 
     public async patchItem(itemId: string, item: PatchItemRequest): Promise<void> {
-        await this.ensureValidToken();
+        const commonParams = await this.getCommonParams();
         return apiPatchItem({
-            ...this.getCommonParams(),
+            ...commonParams,
             itemId,
             item,
         });
