@@ -3,6 +3,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { SendInvoiceEmailParams } from '@/dto/invoices';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
+import { buildRecipients } from '@/helpers/buildRecipients';
 import { getErrorMessage } from '@/helpers/errorMessage';
 import { requireId } from '@/helpers/requireId';
 
@@ -22,26 +23,13 @@ export async function apiSendInvoice(params: SendInvoiceParams): Promise<string>
     const client = params.httpClient ?? axios;
     const url = `${params.baseDomain}/api/v1.0/public-api/invoices/delivery`;
 
-    const recipients: Record<string, string> = {};
-    if (params.emailParams) {
-        recipients.to = params.emailParams.to;
-        if (params.emailParams.cc && params.emailParams.cc.length > 0) {
-            recipients.cc = params.emailParams.cc.join(',');
-        }
-        if (params.emailParams.bcc && params.emailParams.bcc.length > 0) {
-            recipients.bcc = params.emailParams.bcc.join(',');
-        }
-    } else if (params.clientMail) {
-        recipients.to = params.clientMail;
-    }
-
     const body = {
         invoiceExternalId: requireId(params.invoiceId),
         info: [
             {
                 deliveryMethod: 'Email',
                 representationType: 'Attachment',
-                recipients,
+                recipients: buildRecipients(params.emailParams ?? params.clientMail),
             },
         ],
     };

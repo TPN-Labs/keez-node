@@ -297,6 +297,8 @@ Both contain every field Keez returns, including fields the types do not declare
 | `cc` | `string[]?` | CC recipients |
 | `bcc` | `string[]?` | BCC recipients |
 
+Keez does not validate the recipients and reports success even when there are none. A `KeezError` is therefore thrown, and nothing is sent, when `to` or any `cc` / `bcc` entry is missing, blank or has no `@`. The same applies when the email is passed as a string.
+
 ### CreateItemRequest
 
 | Property | Type | Required | Description |
@@ -494,7 +496,7 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 
 | Class | Description |
 |-------|-------------|
-| `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and`, or an ID that is empty, not a string, or contains a slash where it is part of the URL |
+| `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and`, an ID that is empty, not a string, or contains a slash where it is part of the URL, or a missing or invalid email recipient |
 | `KeezAuthError` | Authentication errors (extends `KeezError`), including a successful token response without a usable token |
 | `KeezApiError` | API request errors (extends `KeezError`) |
 
