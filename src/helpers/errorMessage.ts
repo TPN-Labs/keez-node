@@ -24,6 +24,8 @@ export function getErrorMessage(error: unknown): string {
 
 /**
  * `Message` followed by the message of each entry in `errors`, which say what is wrong with the request.
+ * Keez usually repeats them in `Message` ("Erori de validare;<reason>"), so only the missing ones are added.
+ * Whole reasons are compared: "Linia 1" is not in "Erori de validare;Linia 10".
  * Any answer without a `Message` is shown the way `getErrorMessage` shows it.
  */
 export function getValidationErrorMessage(error: unknown): string {
@@ -31,8 +33,10 @@ export function getValidationErrorMessage(error: unknown): string {
     if (!body || typeof body.Message !== 'string' || !body.Message.trim()) {
         return getErrorMessage(error);
     }
-    const details = Array.isArray(body.errors) ? body.errors.map(toDetail).filter(Boolean) : [];
-    return details.length ? `${body.Message}: ${details.join('; ')}` : body.Message;
+    const message = body.Message;
+    const details = Array.isArray(body.errors) ? body.errors.map(toDetail) : [];
+    const missing = details.filter(detail => detail && !`;${message};`.includes(`;${detail};`));
+    return missing.length ? `${message}: ${missing.join('; ')}` : message;
 }
 
 /** An entry without a message is shown whole, so that no detail is lost. */

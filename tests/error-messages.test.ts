@@ -138,6 +138,25 @@ describe('Error messages', () => {
 
             it.each([
                 ['no errors', { Message: 'Validare esuata' }, 'Validare esuata'],
+                [
+                    'errors already in Message',
+                    {
+                        Message: 'Erori de validare;Factura nu exista!',
+                        errors: [{ message: 'Factura nu exista!' }, { message: 'Alta eroare' }],
+                    },
+                    'Erori de validare;Factura nu exista!: Alta eroare',
+                ],
+                [
+                    'an error that is only part of another one in Message',
+                    {
+                        Message: 'Erori de validare;Cota TVA invalida la linia 10',
+                        errors: [
+                            { message: 'Cota TVA invalida la linia 10' },
+                            { message: 'Cota TVA invalida la linia 1' },
+                        ],
+                    },
+                    'Erori de validare;Cota TVA invalida la linia 10: Cota TVA invalida la linia 1',
+                ],
                 ['an empty errors list', { Message: 'Validare esuata', errors: [] }, 'Validare esuata'],
                 ['errors that is not a list', { Message: 'Validare esuata', errors: 'X1' }, 'Validare esuata'],
                 [
