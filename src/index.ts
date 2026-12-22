@@ -31,6 +31,7 @@ export {
     SendInvoiceEmailParams,
     InvoiceRequestV2,
     InvoiceLineItem,
+    InvoicePdfFile,
 } from './dto/invoices';
 
 // Item DTOs
