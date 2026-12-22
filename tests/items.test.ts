@@ -1,6 +1,7 @@
 import nock from 'nock';
 import { KeezApi } from '@/keezApi';
 import { MeasureUnit } from '@/config/measureUnit';
+import { PatchItemRequest } from '@/dto/items';
 
 describe('Keez API Items', () => {
     let keezApi: KeezApi;
@@ -115,46 +116,98 @@ describe('Keez API Items', () => {
     });
 
     describe('createItem', () => {
-        it('should create a new item', async () => {
+        it('should send the properties Keez expects', async () => {
             nock(baseDomain)
-                .post(`/api/v1.0/public-api/${clientEid}/items`)
-                .reply(201, { externalId: 'new-item-id' });
+                .post(`/api/v1.0/public-api/${clientEid}/items`, {
+                    name: 'New Item',
+                    code: 'NI001',
+                    categoryExternalId: 'MISCSRV',
+                    currencyCode: 'RON',
+                    measureUnitId: 1,
+                    isActive: false,
+                })
+                .reply(200, { externalId: 'new-item-id' });
 
             const result = await keezApi.createItem({
                 itemName: 'New Item',
+                itemCode: 'NI001',
+                categoryExternalId: 'MISCSRV',
+                currencyCode: 'RON',
                 measureUnitId: MeasureUnit.PIECE,
-                unitPrice: 50,
-                vatPercent: 19,
+                isActive: false,
             });
 
             expect(result).toBe('new-item-id');
         });
+
+        it('should create active items by default', async () => {
+            nock(baseDomain)
+                .post(`/api/v1.0/public-api/${clientEid}/items`, {
+                    name: 'New Item',
+                    categoryExternalId: 'MISCSRV',
+                    currencyCode: 'RON',
+                    measureUnitId: 1,
+                    isActive: true,
+                })
+                .reply(200, { externalId: 'new-item-id' });
+
+            await expect(
+                keezApi.createItem({
+                    itemName: 'New Item',
+                    categoryExternalId: 'MISCSRV',
+                    currencyCode: 'RON',
+                    measureUnitId: MeasureUnit.PIECE,
+                })
+            ).resolves.toBe('new-item-id');
+        });
     });
 
     describe('updateItem', () => {
-        it('should update an existing item', async () => {
+        it('should send the properties Keez expects', async () => {
             nock(baseDomain)
-                .put(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
+                .put(`/api/v1.0/public-api/${clientEid}/items/item-1`, {
+                    name: 'Updated Item',
+                    code: 'UI001',
+                    categoryExternalId: 'ITSRV',
+                    currencyCode: 'EUR',
+                    measureUnitId: 1,
+                    isActive: false,
+                })
+                .reply(200, { Message: '' });
 
-            await expect(keezApi.updateItem('item-123', {
-                itemName: 'Updated Item',
-                measureUnitId: MeasureUnit.PIECE,
-                unitPrice: 75,
-                vatPercent: 19,
-            })).resolves.toBeUndefined();
+            await expect(
+                keezApi.updateItem('item-1', {
+                    itemName: 'Updated Item',
+                    itemCode: 'UI001',
+                    categoryExternalId: 'ITSRV',
+                    currencyCode: 'EUR',
+                    measureUnitId: MeasureUnit.PIECE,
+                    isActive: false,
+                })
+            ).resolves.toBeUndefined();
         });
     });
 
     describe('patchItem', () => {
-        it('should partially update an item', async () => {
+        // Keez rejects a patch without measureUnitId, so the item's current unit is sent along.
+        it.each<[PatchItemRequest, Record<string, unknown>]>([
+            [{ itemName: 'New Name' }, { name: 'New Name' }],
+            [{ itemCode: 'CODE001' }, { code: 'CODE001' }],
+            [{ categoryExternalId: 'ITSRV' }, { categoryExternalId: 'ITSRV' }],
+            [{ currencyCode: 'EUR' }, { currencyCode: 'EUR' }],
+            [{ isActive: false }, { isActive: false }],
+            [
+                { itemName: 'New Name', isActive: true },
+                { name: 'New Name', isActive: true },
+            ],
+        ])('should patch %j', async (patch, expectedBody) => {
             nock(baseDomain)
-                .patch(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
+                .get(`/api/v1.0/public-api/${clientEid}/items/item-1`)
+                .reply(200, { ...apiItem, measureUnitId: 5 })
+                .patch(`/api/v1.0/public-api/${clientEid}/items/item-1`, { ...expectedBody, measureUnitId: 5 })
+                .reply(200, { Message: '' });
 
-            await expect(keezApi.patchItem('item-123', {
-                unitPrice: 80,
-            })).resolves.toBeUndefined();
+            await expect(keezApi.patchItem('item-1', patch)).resolves.toBeUndefined();
         });
     });
 });

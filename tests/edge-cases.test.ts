@@ -69,13 +69,10 @@ describe('Edge Cases and Response Variations Tests', () => {
 
             const result = await keezApi.createItem({
                 itemName: 'Full Item',
+                categoryExternalId: 'MISCSRV',
+                currencyCode: 'RON',
                 itemCode: 'FI001',
-                itemDescription: 'Detailed description',
                 measureUnitId: MeasureUnit.PIECE,
-                unitPrice: 100,
-                vatPercent: 19,
-                vatCategoryCode: 'S',
-                vatExemptionReason: 'N/A',
                 isActive: true,
             });
 
@@ -89,9 +86,9 @@ describe('Edge Cases and Response Variations Tests', () => {
 
             const result = await keezApi.createItem({
                 itemName: 'Inactive Item',
+                categoryExternalId: 'MISCSRV',
+                currencyCode: 'RON',
                 measureUnitId: MeasureUnit.PIECE,
-                unitPrice: 50,
-                vatPercent: 19,
                 isActive: false,
             });
 
@@ -197,13 +194,10 @@ describe('Edge Cases and Response Variations Tests', () => {
             await expect(
                 keezApi.updateItem('item-123', {
                     itemName: 'Updated Full Item',
+                    categoryExternalId: 'MISCSRV',
+                    currencyCode: 'RON',
                     itemCode: 'UFI001',
-                    itemDescription: 'Updated detailed description',
                     measureUnitId: MeasureUnit.KILOGRAM,
-                    unitPrice: 250,
-                    vatPercent: 9,
-                    vatCategoryCode: 'R',
-                    vatExemptionReason: 'Reduced rate',
                     isActive: true,
                 })
             ).resolves.toBeUndefined();
@@ -352,9 +346,9 @@ describe('Edge Cases and Response Variations Tests', () => {
 
             const result = await keezApi.createItem({
                 itemName: 'Bulk Item',
+                categoryExternalId: 'MISCSRV',
+                currencyCode: 'RON',
                 measureUnitId: MeasureUnit.KILOGRAM,
-                unitPrice: 25,
-                vatPercent: 19,
             });
 
             expect(result).toBe('kg-item-id');
@@ -367,9 +361,9 @@ describe('Edge Cases and Response Variations Tests', () => {
 
             const result = await keezApi.createItem({
                 itemName: 'Liquid Item',
+                categoryExternalId: 'MISCSRV',
+                currencyCode: 'RON',
                 measureUnitId: MeasureUnit.LITER,
-                unitPrice: 10,
-                vatPercent: 9,
             });
 
             expect(result).toBe('liter-item-id');
@@ -382,9 +376,9 @@ describe('Edge Cases and Response Variations Tests', () => {
 
             const result = await keezApi.createItem({
                 itemName: 'Cable Item',
+                categoryExternalId: 'MISCSRV',
+                currencyCode: 'RON',
                 measureUnitId: MeasureUnit.METER,
-                unitPrice: 5,
-                vatPercent: 19,
             });
 
             expect(result).toBe('meter-item-id');
@@ -397,9 +391,9 @@ describe('Edge Cases and Response Variations Tests', () => {
 
             const result = await keezApi.createItem({
                 itemName: 'Floor Item',
+                categoryExternalId: 'MISCSRV',
+                currencyCode: 'RON',
                 measureUnitId: MeasureUnit.SQUARE_METER,
-                unitPrice: 50,
-                vatPercent: 19,
             });
 
             expect(result).toBe('sqm-item-id');
@@ -412,9 +406,9 @@ describe('Edge Cases and Response Variations Tests', () => {
 
             const result = await keezApi.createItem({
                 itemName: 'Service Item',
+                categoryExternalId: 'MISCSRV',
+                currencyCode: 'RON',
                 measureUnitId: MeasureUnit.HOUR,
-                unitPrice: 100,
-                vatPercent: 19,
             });
 
             expect(result).toBe('hour-item-id');
@@ -427,9 +421,9 @@ describe('Edge Cases and Response Variations Tests', () => {
 
             const result = await keezApi.createItem({
                 itemName: 'Rental Item',
+                categoryExternalId: 'MISCSRV',
+                currencyCode: 'RON',
                 measureUnitId: MeasureUnit.DAY,
-                unitPrice: 500,
-                vatPercent: 19,
             });
 
             expect(result).toBe('day-item-id');

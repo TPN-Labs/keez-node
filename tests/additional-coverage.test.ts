@@ -312,8 +312,8 @@ describe('Additional Coverage Tests', () => {
                     item: {
                         itemName: 'Test Item',
                         measureUnitId: MeasureUnit.PIECE,
-                        unitPrice: 100,
-                        vatPercent: 19,
+                        categoryExternalId: 'MISCSRV',
+                        currencyCode: 'RON',
                     },
                     httpClient: failingHttpClient('Network Error'),
                 })
@@ -356,8 +356,9 @@ describe('Additional Coverage Tests', () => {
                     item: {
                         itemName: 'Updated Item',
                         measureUnitId: MeasureUnit.PIECE,
-                        unitPrice: 150,
-                        vatPercent: 19,
+                        categoryExternalId: 'MISCSRV',
+                        currencyCode: 'RON',
+                        isActive: true,
                     },
                     httpClient: failingHttpClient('Socket closed'),
                 })
@@ -373,7 +374,7 @@ describe('Additional Coverage Tests', () => {
                     bearerToken: 'test-token',
                     itemId: 'item-123',
                     item: {
-                        unitPrice: 200,
+                        itemName: 'New Name',
                     },
                     httpClient: failingHttpClient('Peer reset connection'),
                 })

@@ -1,4 +1,4 @@
-import { ItemResponse } from '@/dto/items';
+import { ItemResponse, PatchItemRequest } from '@/dto/items';
 
 /** Item as returned by Keez, both in the list and on its own. */
 export interface ApiItemResponse {
@@ -30,5 +30,20 @@ export function mapItem(item: ApiItemResponse): ItemResponse {
         isStockable: item.isStockable,
         hasExcise: item.hasExcise,
         exciseValue: item.exciseValue,
+    };
+}
+
+/**
+ * Request body for creating or changing an item. Properties left undefined are
+ * dropped when the body is serialized.
+ */
+export function mapItemRequest(item: PatchItemRequest, measureUnitId: number): Partial<ApiItemResponse> {
+    return {
+        name: item.itemName,
+        code: item.itemCode,
+        categoryExternalId: item.categoryExternalId,
+        currencyCode: item.currencyCode,
+        measureUnitId,
+        isActive: item.isActive,
     };
 }

@@ -4,6 +4,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { mapItemRequest } from './mapItem';
 
 interface CreateItemParams {
     readonly baseDomain: string;
@@ -24,17 +25,7 @@ export async function apiCreateItem(params: CreateItemParams): Promise<string> {
     const client = params.httpClient ?? axios;
     const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items`;
 
-    const body = {
-        itemName: params.item.itemName,
-        itemCode: params.item.itemCode,
-        itemDescription: params.item.itemDescription,
-        measureUnitId: params.item.measureUnitId,
-        unitPrice: params.item.unitPrice,
-        vatPercent: params.item.vatPercent,
-        vatCategoryCode: params.item.vatCategoryCode,
-        vatExemptionReason: params.item.vatExemptionReason,
-        isActive: params.item.isActive ?? true,
-    };
+    const body = mapItemRequest({ ...params.item, isActive: params.item.isActive ?? true }, params.item.measureUnitId);
 
     try {
         const response = await client.post<CreateItemResponse>(url, body, {

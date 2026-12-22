@@ -169,9 +169,9 @@ describe('Error Handling Tests', () => {
                 await expect(
                     keezApi.createItem({
                         itemName: 'Test Item',
+                        categoryExternalId: 'MISCSRV',
+                        currencyCode: 'RON',
                         measureUnitId: MeasureUnit.PIECE,
-                        unitPrice: 100,
-                        vatPercent: 19,
                     })
                 ).rejects.toThrow(KeezApiError);
             });
@@ -184,9 +184,9 @@ describe('Error Handling Tests', () => {
                 await expect(
                     keezApi.createItem({
                         itemName: 'Test Item',
+                        categoryExternalId: 'MISCSRV',
+                        currencyCode: 'RON',
                         measureUnitId: MeasureUnit.PIECE,
-                        unitPrice: 100,
-                        vatPercent: 19,
                     })
                 ).rejects.toThrow(KeezApiError);
             });
@@ -237,9 +237,10 @@ describe('Error Handling Tests', () => {
                 await expect(
                     keezApi.updateItem('item-123', {
                         itemName: 'Updated Item',
+                        categoryExternalId: 'MISCSRV',
+                        currencyCode: 'RON',
+                        isActive: true,
                         measureUnitId: MeasureUnit.PIECE,
-                        unitPrice: 150,
-                        vatPercent: 19,
                     })
                 ).rejects.toThrow(KeezApiError);
             });
@@ -252,9 +253,10 @@ describe('Error Handling Tests', () => {
                 await expect(
                     keezApi.updateItem('non-existent', {
                         itemName: 'Updated Item',
+                        categoryExternalId: 'MISCSRV',
+                        currencyCode: 'RON',
+                        isActive: true,
                         measureUnitId: MeasureUnit.PIECE,
-                        unitPrice: 150,
-                        vatPercent: 19,
                     })
                 ).rejects.toThrow(KeezApiError);
             });
@@ -263,18 +265,20 @@ describe('Error Handling Tests', () => {
         describe('patchItem', () => {
             it('should throw KeezApiError when patch fails', async () => {
                 nock(baseDomain)
+                    .get(`/api/v1.0/public-api/${clientEid}/items/item-123`)
+                    .reply(200, { externalId: 'item-123', measureUnitId: 1 })
                     .patch(`/api/v1.0/public-api/${clientEid}/items/item-123`)
                     .reply(400, { Message: 'Invalid patch data' });
 
-                await expect(keezApi.patchItem('item-123', { unitPrice: -100 })).rejects.toThrow(KeezApiError);
+                await expect(keezApi.patchItem('item-123', { itemName: '' })).rejects.toThrow(KeezApiError);
             });
 
             it('should throw KeezApiError when item not found for patch', async () => {
                 nock(baseDomain)
-                    .patch(`/api/v1.0/public-api/${clientEid}/items/non-existent`)
+                    .get(`/api/v1.0/public-api/${clientEid}/items/non-existent`)
                     .reply(404, { error: 'Item not found' });
 
-                await expect(keezApi.patchItem('non-existent', { unitPrice: 100 })).rejects.toThrow(KeezApiError);
+                await expect(keezApi.patchItem('non-existent', { itemName: 'New Name' })).rejects.toThrow(KeezApiError);
             });
         });
     });

@@ -1,6 +1,5 @@
 import nock from 'nock';
 import { KeezApi } from '@/keezApi';
-import { MeasureUnit } from '@/config/measureUnit';
 
 describe('Filter Parameters Tests', () => {
     let keezApi: KeezApi;
@@ -259,78 +258,6 @@ describe('Filter Parameters Tests', () => {
 
             const result = await keezApi.getAllItems({ order: [{ property: 'name', direction: 'ASC' }] });
             expect(result.data).toHaveLength(1);
-        });
-    });
-
-    describe('Patch Item with Multiple Fields', () => {
-        it('should patch item with all optional fields', async () => {
-            nock(baseDomain).patch(`/api/v1.0/public-api/${clientEid}/items/item-123`).reply(200);
-
-            await expect(
-                keezApi.patchItem('item-123', {
-                    itemName: 'Updated Name',
-                    itemCode: 'NEW001',
-                    itemDescription: 'Updated description',
-                    measureUnitId: MeasureUnit.KILOGRAM,
-                    unitPrice: 200,
-                    vatPercent: 9,
-                    vatCategoryCode: 'R',
-                    vatExemptionReason: 'None',
-                    isActive: false,
-                })
-            ).resolves.toBeUndefined();
-        });
-
-        it('should patch item with only itemName', async () => {
-            nock(baseDomain).patch(`/api/v1.0/public-api/${clientEid}/items/item-123`).reply(200);
-
-            await expect(keezApi.patchItem('item-123', { itemName: 'New Name' })).resolves.toBeUndefined();
-        });
-
-        it('should patch item with only itemCode', async () => {
-            nock(baseDomain).patch(`/api/v1.0/public-api/${clientEid}/items/item-123`).reply(200);
-
-            await expect(keezApi.patchItem('item-123', { itemCode: 'CODE001' })).resolves.toBeUndefined();
-        });
-
-        it('should patch item with itemDescription', async () => {
-            nock(baseDomain).patch(`/api/v1.0/public-api/${clientEid}/items/item-123`).reply(200);
-
-            await expect(
-                keezApi.patchItem('item-123', { itemDescription: 'New description' })
-            ).resolves.toBeUndefined();
-        });
-
-        it('should patch item with measureUnitId', async () => {
-            nock(baseDomain).patch(`/api/v1.0/public-api/${clientEid}/items/item-123`).reply(200);
-
-            await expect(keezApi.patchItem('item-123', { measureUnitId: MeasureUnit.LITER })).resolves.toBeUndefined();
-        });
-
-        it('should patch item with vatPercent', async () => {
-            nock(baseDomain).patch(`/api/v1.0/public-api/${clientEid}/items/item-123`).reply(200);
-
-            await expect(keezApi.patchItem('item-123', { vatPercent: 5 })).resolves.toBeUndefined();
-        });
-
-        it('should patch item with vatCategoryCode', async () => {
-            nock(baseDomain).patch(`/api/v1.0/public-api/${clientEid}/items/item-123`).reply(200);
-
-            await expect(keezApi.patchItem('item-123', { vatCategoryCode: 'E' })).resolves.toBeUndefined();
-        });
-
-        it('should patch item with vatExemptionReason', async () => {
-            nock(baseDomain).patch(`/api/v1.0/public-api/${clientEid}/items/item-123`).reply(200);
-
-            await expect(
-                keezApi.patchItem('item-123', { vatExemptionReason: 'Exempt for reason' })
-            ).resolves.toBeUndefined();
-        });
-
-        it('should patch item with isActive', async () => {
-            nock(baseDomain).patch(`/api/v1.0/public-api/${clientEid}/items/item-123`).reply(200);
-
-            await expect(keezApi.patchItem('item-123', { isActive: false })).resolves.toBeUndefined();
         });
     });
 });
