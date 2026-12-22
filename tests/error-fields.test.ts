@@ -7,6 +7,7 @@ import { MeasureUnit } from '@/config/measureUnit';
 import { InvoiceRequestV2 } from '@/dto/invoices';
 import { CreateItemRequest, UpdateItemRequest } from '@/dto/items';
 import { KeezApi, KeezApiError, KeezError, KeezNetworkError } from '@/index';
+import { startTestCall } from './support/startTestCall';
 
 const BASE_DOMAIN = 'https://staging.keez.ro';
 const API_PATH = '/api/v1.0/public-api/';
@@ -168,20 +169,18 @@ describe('Structured error fields', () => {
     });
 
     it('should not call an unexpected exception a network error', async () => {
-        const post = () => Promise.reject(new TypeError('unexpected'));
-        const params = { baseDomain: BASE_DOMAIN, appId: 'a', appClientId: 'c', bearerToken: 't', item };
+        const request = () => Promise.reject(new TypeError('unexpected'));
 
-        const error = await catchError(apiCreateItem({ ...params, httpClient: { post } as never }));
+        const error = await catchError(apiCreateItem(startTestCall({ httpClient: { request } as never }), item));
 
         expect(error).not.toBeInstanceOf(KeezNetworkError);
         expect(error.operation).toBe('items.create');
     });
 
     it('should treat a timeout as a network error', async () => {
-        const post = () => Promise.reject(new AxiosError('timeout of 1ms exceeded', AxiosError.ECONNABORTED));
-        const params = { baseDomain: BASE_DOMAIN, appId: 'a', appClientId: 'c', bearerToken: 't', item };
+        const request = () => Promise.reject(new AxiosError('timeout of 1ms exceeded', AxiosError.ECONNABORTED));
 
-        const error = await catchError(apiCreateItem({ ...params, httpClient: { post } as never }));
+        const error = await catchError(apiCreateItem(startTestCall({ httpClient: { request } as never }), item));
 
         expect(error).toBeInstanceOf(KeezNetworkError);
         expect(error.originalError).toMatchObject({ code: 'ECONNABORTED' });
@@ -201,10 +200,11 @@ describe('Structured error fields', () => {
                 });
                 await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
                 const baseDomain = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-                const params = { baseDomain, appId: 'a', appClientId: 'c', bearerToken: 't', item };
                 const httpClient = axios.create({ proxy: false });
 
-                const error = await catchError(apiCreateItem({ ...params, httpClient, signal: controller.signal }));
+                const error = await catchError(
+                    apiCreateItem(startTestCall({ baseDomain, httpClient, signal: controller.signal }), item)
+                );
                 await new Promise(resolve => server.close(resolve));
 
                 expect(error).not.toBeInstanceOf(KeezNetworkError);
@@ -232,8 +232,9 @@ describe('Structured error fields', () => {
             await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
             try {
                 const baseDomain = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-                const params = { baseDomain, appId: 'a', appClientId: 'c', bearerToken: 't', item };
-                return await catchError(apiCreateItem({ ...params, httpClient: axios.create({ proxy: false }) }));
+                return await catchError(
+                    apiCreateItem(startTestCall({ baseDomain, httpClient: axios.create({ proxy: false }) }), item)
+                );
             } finally {
                 await new Promise(resolve => server.close(resolve));
             }
@@ -257,6 +258,8 @@ describe('Structured error fields', () => {
 
     it.each([
         ['items.create', 'POST', (api: KeezApi) => api.items.create(item)],
+        ['invoices.create', 'POST', (api: KeezApi) => api.invoices.create(invoice)],
+        ['invoices.submitEfactura', 'POST', (api: KeezApi) => api.invoices.submitEfactura('id-1')],
         ['invoices.getAll', 'GET', (api: KeezApi) => api.invoices.getAll()],
         ['invoices.getById', 'GET', (api: KeezApi) => api.invoices.getById('id-1')],
         ['items.getAll', 'GET', (api: KeezApi) => api.items.getAll()],

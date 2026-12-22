@@ -1,20 +1,11 @@
 import { MeasureUnitResponse, PaymentTypeResponse } from '@/dto/nomenclature';
-import { getNomenclature, NomenclatureParams } from './getNomenclature';
+import { SendRequest } from '@/http/keezTransport';
+import { getNomenclature } from './getNomenclature';
 
-export async function apiGetMeasureUnits(params: NomenclatureParams): Promise<MeasureUnitResponse[]> {
-    return getNomenclature<MeasureUnitResponse>(
-        params,
-        'items/measure-unit',
-        'measure units',
-        'nomenclature.measureUnits'
-    );
+export async function apiGetMeasureUnits(send: SendRequest): Promise<MeasureUnitResponse[]> {
+    return getNomenclature(send, ['items', 'measure-unit'], 'measure units', 'nomenclature.measureUnits');
 }
 
-export async function apiGetPaymentTypes(params: NomenclatureParams): Promise<PaymentTypeResponse[]> {
-    return getNomenclature<PaymentTypeResponse>(
-        params,
-        'invoices/payment-type',
-        'payment types',
-        'nomenclature.paymentTypes'
-    );
+export async function apiGetPaymentTypes(send: SendRequest): Promise<PaymentTypeResponse[]> {
+    return getNomenclature(send, ['invoices', 'payment-type'], 'payment types', 'nomenclature.paymentTypes');
 }
