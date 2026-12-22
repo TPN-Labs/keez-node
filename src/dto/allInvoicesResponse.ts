@@ -23,8 +23,11 @@ export interface ShortInvoiceResponse {
 }
 
 export interface AllInvoicesResponse {
+    /** Position of the first returned invoice, starting at 0. */
     readonly first: number;
+    /** Position of the last returned invoice. */
     readonly last: number;
+    /** Number of invoices matching the filters, whatever `offset` and `count` are. */
     readonly recordsCount: number;
     readonly data: ShortInvoiceResponse[];
 }

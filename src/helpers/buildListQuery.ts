@@ -2,7 +2,10 @@ import { PaginationParams } from '@/dto/common/paginationParams';
 import { OrderBy } from '@/dto/common/orderParams';
 import { KeezValidationError } from '@/errors/KeezError';
 
-const SEPARATOR = ' AND ';
+const FILTER_SEPARATOR = ' AND ';
+// The Keez docs say " AND " here too, but with it Keez sorts by the first property only, always
+// ascending. A comma is not documented, but sorts correctly on staging, for invoices and items.
+const ORDER_SEPARATOR = ',';
 
 export interface FilterCondition {
     /** Name of the option the caller set, used in error messages. */
@@ -33,14 +36,14 @@ export function buildListQuery(params: ListParams, conditions: ReadonlyArray<Fil
     const filter = conditions
         .filter(({ value }) => value != null && value !== '')
         .map(formatCondition)
-        .join(SEPARATOR);
+        .join(FILTER_SEPARATOR);
     if (filter) {
         query.append('filter', filter);
     }
 
     const order = (params.order ?? [])
         .map(({ property, direction }) => `${property} ${direction ?? 'ASC'}`)
-        .join(SEPARATOR);
+        .join(ORDER_SEPARATOR);
     if (order) {
         query.append('order', order);
     }

@@ -132,6 +132,7 @@ await keezApi.items.create(item);
 | Flat method | Sub-client method | Parameters | Returns | Description |
 |-------------|-------------------|------------|---------|-------------|
 | `getAllInvoices(params?)` | `invoices.getAll(params?)` | `InvoiceFilterParams?` | `Promise<AllInvoicesResponse>` | Get all invoices with optional filtering |
+| `iterateInvoices(params?)` | `invoices.iterate(params?)` | `IterateParams<InvoiceFilterParams>?` | `AsyncGenerator<ShortInvoiceResponse>` | Iterate over all matching invoices, [page by page](#iterating-over-large-lists) |
 | `getInvoiceByExternalId(id)` | `invoices.getById(id)` | `string` | `Promise<InvoiceResponse>` | Get invoice by external ID |
 | `createInvoice(params)` | `invoices.create(params)` | `InvoiceRequest \| InvoiceRequestV2` | `Promise<string>` | Create invoice, returns external ID |
 | `updateInvoice(id, params)` | `invoices.update(id, params)` | `string, InvoiceRequestV2` | `Promise<void>` | Update an existing invoice |
@@ -149,6 +150,7 @@ await keezApi.items.create(item);
 | Flat method | Sub-client method | Parameters | Returns | Description |
 |-------------|-------------------|------------|---------|-------------|
 | `getAllItems(params?)` | `items.getAll(params?)` | `ItemFilterParams?` | `Promise<AllItemsResponse>` | Get all items with optional filtering |
+| `iterateItems(params?)` | `items.iterate(params?)` | `IterateParams<ItemFilterParams>?` | `AsyncGenerator<ItemResponse>` | Iterate over all matching items, [page by page](#iterating-over-large-lists) |
 | `getItemByExternalId(id)` | `items.getById(id)` | `string` | `Promise<ItemResponse>` | Get item by external ID |
 | `createItem(item)` | `items.create(item)` | `CreateItemRequest` | `Promise<string>` | Create item, returns external ID |
 | `createItemWithId(id, item)` | `items.createWithId(id, item)` | `string, CreateItemRequest` | `Promise<string>` | Create item with your own external ID. **Overwrites an existing item with this ID** |
@@ -269,6 +271,7 @@ import {
     ItemOrderProperty,
     OrderBy,
     PaginationParams,
+    IterateParams,
     SendInvoiceEmailParams,
     // Error classes
     KeezError,
@@ -284,8 +287,8 @@ import {
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `offset` | `number?` | Pagination offset |
-| `count` | `number?` | Number of records to return |
+| `offset` | `number?` | Position of the first record to return, starting at 0 |
+| `count` | `number?` | Number of records to return. Keez returns all of them when it is left out |
 | `status` | `InvoiceStatus?` | Filter by invoice status: `'Valid'`, `'Draft'` or `'Canceled'` |
 | `fromDate` | `number?` | Earliest document date, inclusive (`yyyyMMdd`) |
 | `toDate` | `number?` | Latest document date, inclusive (`yyyyMMdd`) |
@@ -299,8 +302,8 @@ Text filter values cannot contain the separate word `and`, in any letter case: K
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `offset` | `number?` | Pagination offset |
-| `count` | `number?` | Number of records to return |
+| `offset` | `number?` | Position of the first record to return, starting at 0 |
+| `count` | `number?` | Number of records to return. Keez returns all of them when it is left out |
 | `name` | `string?` | Filter by item name |
 | `code` | `string?` | Filter by item code |
 | `categoryExternalId` | `ItemCategory?` | Filter by category |
@@ -325,6 +328,14 @@ Both contain every field Keez returns, including fields the types do not declare
 - To create a new invoice from a fetched one, remove its `number`, which is now sent to Keez. Otherwise the copy asks for a number that is already in use.
 
 > **Type changes after 1.4.1:** fields that Keez can leave out are now optional: `referenceCurrencyCode`, `exciseAmount` and the discount fields; `countyCode` and `addressDetails` on `Partner`, also in requests, where Keez only requires them for some partners; `itemDescription`, `unVatCategory` and `unVatExemptionReason` on the lines. They could already be `undefined` before.
+
+### AllInvoicesResponse
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `first` / `last` | `number` | Position of the first and last returned invoice, starting at 0 |
+| `recordsCount` | `number` | Total matching invoices, whatever `offset` and `count` are |
+| `data` | `ShortInvoiceResponse[]` | The invoices |
 
 ### AllItemsResponse
 
@@ -617,6 +628,8 @@ Invalid input throws a `KeezValidationError` without making any HTTP request, ex
 - **Email recipients:** missing or invalid.
 - **Filters and item patches:** a filter value contains the word `and`, or a patch has nothing to change. A token may be
   requested first.
+- **Iterators:** `count` is set, `pageSize` is not a positive integer, or `offset` is not a non-negative integer. Thrown
+  when the first record is read.
 - **`createInvoice` and `updateInvoice`:** the invoice breaks one of the [rules Keez documents](https://app.keez.ro/help/api/invoice_create.html):
   - `series`, `currencyCode`, `paymentType`, `partner` or the item ID of a line is missing, or there are no lines
   - `series` contains spaces
@@ -824,6 +837,26 @@ const filteredInvoices = await keezApi.getAllInvoices({
     count: 50,
 });
 ```
+
+### Iterating over large lists
+
+`getAllInvoices` and `getAllItems` return every record in one response when `count` is left out, which can be very large on old accounts. `iterate` reads the list page by page instead, and requests a page only when you reach it:
+
+```ts
+for await (const invoice of keezApi.invoices.iterate({
+    status: 'Valid',
+    order: [{ property: 'documentDate', direction: 'DESC' }, { property: 'series' }, { property: 'number' }],
+    pageSize: 50,
+})) {
+    console.log(`${invoice.series}-${invoice.number}`);
+}
+```
+
+- It takes the same filters as the list call, with `pageSize` (default 100) in place of `count`, which throws a `KeezValidationError`. `offset` sets where to start.
+- Every page is a separate request, and Keez does not document how it sorts records with equal values. End `order` with properties that together are unique, such as `series` and `number`, so that no record moves to another page.
+- Pages are read by position, so records created or deleted in the meantime can make it skip or repeat some. Collect the records first if you delete them or change what you filter or sort by.
+- If `setLive` switches the environment after `iterate` was called, the next page throws a `KeezError`.
+- An `AbortSignal` in the options cancels the page request in progress, or else the next one. Rows of a page already received are still returned.
 
 ### Getting invoice by ID
 
