@@ -104,65 +104,66 @@ Every method takes an options object as its last argument. Pass an `AbortSignal`
 
 ```ts
 const controller = new AbortController();
-const invoices = keezApi.getAllInvoices(undefined, { signal: controller.signal });
+const invoices = keezApi.invoices.getAll(undefined, { signal: controller.signal });
 controller.abort();
 
 // Or limit the total time of a call, retries included
-await keezApi.getInvoiceByExternalId('INVOICE_ID', { signal: AbortSignal.timeout(10_000) });
+await keezApi.invoices.getById('INVOICE_ID', { signal: AbortSignal.timeout(10_000) });
 ```
 
 A canceled call throws a `KeezApiError`, not a `KeezNetworkError`, whose `originalError.code` is `'ERR_CANCELED'`. Canceling does not undo a request that was already sent: Keez may still apply it.
 
 ## API Reference
 
-The SDK provides two equivalent ways to call any method:
+Methods are grouped by resource, in the sub-clients `invoices`, `items` and `nomenclature`:
 
 ```ts
-// Flat methods (backward-compatible)
-await keezApi.getAllInvoices();
-await keezApi.createItem(item);
-
-// Resource-scoped sub-clients
 await keezApi.invoices.getAll();
 await keezApi.items.create(item);
 ```
 
+The flat methods, such as `keezApi.getAllInvoices()`, do the same but are deprecated. They keep working; the tables below
+show the replacement of each one.
+
+> **Type changes after 1.4.1:** the internal methods `ensureValidToken` and `getCommonParams` are now private and no longer
+> in the typings. The sub-client types are exported as `InvoiceClient`, `ItemClient` and `NomenclatureClient`.
+
 ### Invoice Methods
 
-| Flat method | Sub-client method | Parameters | Returns | Description |
-|-------------|-------------------|------------|---------|-------------|
-| `getAllInvoices(params?)` | `invoices.getAll(params?)` | `InvoiceFilterParams?` | `Promise<AllInvoicesResponse>` | Get all invoices with optional filtering |
-| `iterateInvoices(params?)` | `invoices.iterate(params?)` | `IterateParams<InvoiceFilterParams>?` | `AsyncGenerator<ShortInvoiceResponse>` | Iterate over all matching invoices, [page by page](#iterating-over-large-lists) |
-| `getInvoiceByExternalId(id)` | `invoices.getById(id)` | `string` | `Promise<InvoiceResponse>` | Get invoice by external ID |
-| `createInvoice(params)` | `invoices.create(params)` | `InvoiceRequest \| InvoiceRequestV2` | `Promise<string>` | Create invoice, returns external ID |
-| `updateInvoice(id, params)` | `invoices.update(id, params)` | `string, InvoiceRequestV2` | `Promise<void>` | Update an existing invoice |
-| `deleteInvoice(id)` | `invoices.delete(id)` | `string` | `Promise<void>` | Delete an invoice |
-| `sendInvoice(email, id)` | `invoices.sendEmail(email, id)` | `string, string` | `Promise<string>` | Send invoice via email |
-| `sendInvoice(emailParams, id)` | `invoices.sendEmail(emailParams, id)` | `SendInvoiceEmailParams, string` | `Promise<string>` | Send invoice with CC/BCC |
-| `validateInvoice(id)` | `invoices.validate(id)` | `string` | `Promise<string>` | Validate an invoice |
-| `cancelInvoice(id)` | `invoices.cancel(id)` | `string` | `Promise<void>` | Cancel an invoice |
-| `submitInvoiceToEfactura(id)` | `invoices.submitEfactura(id)` | `string` | `Promise<string>` | Submit invoice to eFactura |
-| `downloadInvoicePdf(id)` | `invoices.downloadPdf(id)` | `string` | `Promise<Buffer>` | Download invoice as PDF |
-| `downloadInvoicePdfFile(id)` | `invoices.downloadPdfFile(id)` | `string` | `Promise<InvoicePdfFile>` | Download invoice as PDF, with its file name and content type |
+| Method | Deprecated flat method | Parameters | Returns | Description |
+|--------|------------------------|------------|---------|-------------|
+| `invoices.getAll(params?)` | `getAllInvoices(params?)` | `InvoiceFilterParams?` | `Promise<AllInvoicesResponse>` | Get all invoices with optional filtering |
+| `invoices.iterate(params?)` | `iterateInvoices(params?)` | `IterateParams<InvoiceFilterParams>?` | `AsyncGenerator<ShortInvoiceResponse>` | Iterate over all matching invoices, [page by page](#iterating-over-large-lists) |
+| `invoices.getById(id)` | `getInvoiceByExternalId(id)` | `string` | `Promise<InvoiceResponse>` | Get invoice by external ID |
+| `invoices.create(params)` | `createInvoice(params)` | `InvoiceRequest \| InvoiceRequestV2` | `Promise<string>` | Create invoice, returns external ID |
+| `invoices.update(id, params)` | `updateInvoice(id, params)` | `string, InvoiceRequestV2` | `Promise<void>` | Update an existing invoice |
+| `invoices.delete(id)` | `deleteInvoice(id)` | `string` | `Promise<void>` | Delete an invoice |
+| `invoices.sendEmail(email, id)` | `sendInvoice(email, id)` | `string, string` | `Promise<string>` | Send invoice via email |
+| `invoices.sendEmail(emailParams, id)` | `sendInvoice(emailParams, id)` | `SendInvoiceEmailParams, string` | `Promise<string>` | Send invoice with CC/BCC |
+| `invoices.validate(id)` | `validateInvoice(id)` | `string` | `Promise<string>` | Validate an invoice |
+| `invoices.cancel(id)` | `cancelInvoice(id)` | `string` | `Promise<void>` | Cancel an invoice |
+| `invoices.submitEfactura(id)` | `submitInvoiceToEfactura(id)` | `string` | `Promise<string>` | Submit invoice to eFactura |
+| `invoices.downloadPdf(id)` | `downloadInvoicePdf(id)` | `string` | `Promise<Buffer>` | Download invoice as PDF |
+| `invoices.downloadPdfFile(id)` | `downloadInvoicePdfFile(id)` | `string` | `Promise<InvoicePdfFile>` | Download invoice as PDF, with its file name and content type |
 
 ### Item Methods
 
-| Flat method | Sub-client method | Parameters | Returns | Description |
-|-------------|-------------------|------------|---------|-------------|
-| `getAllItems(params?)` | `items.getAll(params?)` | `ItemFilterParams?` | `Promise<AllItemsResponse>` | Get all items with optional filtering |
-| `iterateItems(params?)` | `items.iterate(params?)` | `IterateParams<ItemFilterParams>?` | `AsyncGenerator<ItemResponse>` | Iterate over all matching items, [page by page](#iterating-over-large-lists) |
-| `getItemByExternalId(id)` | `items.getById(id)` | `string` | `Promise<ItemResponse>` | Get item by external ID |
-| `createItem(item)` | `items.create(item)` | `CreateItemRequest` | `Promise<string>` | Create item, returns external ID |
-| `createItemWithId(id, item)` | `items.createWithId(id, item)` | `string, CreateItemRequest` | `Promise<string>` | Create item with your own external ID. **Overwrites an existing item with this ID** |
-| `updateItem(id, item)` | `items.update(id, item)` | `string, UpdateItemRequest` | `Promise<void>` | Update an existing item |
-| `patchItem(id, item)` | `items.patch(id, item)` | `string, PatchItemRequest` | `Promise<void>` | Partially update an item (reads it first, because Keez requires its current unit) |
+| Method | Deprecated flat method | Parameters | Returns | Description |
+|--------|------------------------|------------|---------|-------------|
+| `items.getAll(params?)` | `getAllItems(params?)` | `ItemFilterParams?` | `Promise<AllItemsResponse>` | Get all items with optional filtering |
+| `items.iterate(params?)` | `iterateItems(params?)` | `IterateParams<ItemFilterParams>?` | `AsyncGenerator<ItemResponse>` | Iterate over all matching items, [page by page](#iterating-over-large-lists) |
+| `items.getById(id)` | `getItemByExternalId(id)` | `string` | `Promise<ItemResponse>` | Get item by external ID |
+| `items.create(item)` | `createItem(item)` | `CreateItemRequest` | `Promise<string>` | Create item, returns external ID |
+| `items.createWithId(id, item)` | `createItemWithId(id, item)` | `string, CreateItemRequest` | `Promise<string>` | Create item with your own external ID. **Overwrites an existing item with this ID** |
+| `items.update(id, item)` | `updateItem(id, item)` | `string, UpdateItemRequest` | `Promise<void>` | Update an existing item |
+| `items.patch(id, item)` | `patchItem(id, item)` | `string, PatchItemRequest` | `Promise<void>` | Partially update an item (reads it first, because Keez requires its current unit) |
 
 ### Nomenclature Methods
 
-| Flat method | Sub-client method | Parameters | Returns | Description |
-|-------------|-------------------|------------|---------|-------------|
-| `getMeasureUnits()` | `nomenclature.measureUnits()` | - | `Promise<MeasureUnitResponse[]>` | Get the measure units Keez currently has |
-| `getPaymentTypes()` | `nomenclature.paymentTypes()` | - | `Promise<PaymentTypeResponse[]>` | Get the payment types Keez currently has |
+| Method | Deprecated flat method | Parameters | Returns | Description |
+|--------|------------------------|------------|---------|-------------|
+| `nomenclature.measureUnits()` | `getMeasureUnits()` | - | `Promise<MeasureUnitResponse[]>` | Get the measure units Keez currently has |
+| `nomenclature.paymentTypes()` | `getPaymentTypes()` | - | `Promise<PaymentTypeResponse[]>` | Get the payment types Keez currently has |
 
 Both return the `id`, the Romanian and English names, and the UN/ECE code of each entry. The `MeasureUnit` and `PaymentType` enums below are fixed copies of the IDs. Item categories have no endpoint: they are fixed by Keez and exported as `ItemCategory`.
 
@@ -235,6 +236,10 @@ import {
     PaymentType,
     MeasureUnit,
     ItemCategory,
+    // Sub-client types
+    InvoiceClient,
+    ItemClient,
+    NomenclatureClient,
     // Config
     KeezConstructor,
     KeezRequestOptions,
@@ -321,10 +326,10 @@ Filters match exactly and are combined with `AND`.
 Both contain every field Keez returns, including fields the types do not declare yet. Keez leaves out fields without a value, so many are optional.
 
 - The lines of a single invoice are in `items`, as in `InvoiceRequestV2`. Keez calls them `invoiceDetails`.
-- Plain amounts are in RON, except on EUR-only invoices. On other foreign currency invoices, `getInvoiceByExternalId` also returns the `*Currency` amounts, on the invoice and on each line. `getAllInvoices` never returns them.
+- Plain amounts are in RON, except on EUR-only invoices. On other foreign currency invoices, `invoices.getById` also returns the `*Currency` amounts, on the invoice and on each line. `invoices.getAll` never returns them.
 - `isStorno` is only on list rows: `true` on storno invoices, `false` or missing on others.
-- To pass a fetched invoice to `updateInvoice`, copy `paymentTypeId` to `paymentType`, `comments` to `notes` and each `itemDescription` to `description`.
-- Set `storno` again on every `updateInvoice` call for a storno invoice. Keez does not return it, and an update without it removes the reference to the reversed invoice.
+- To pass a fetched invoice to `invoices.update`, copy `paymentTypeId` to `paymentType`, `comments` to `notes` and each `itemDescription` to `description`.
+- Set `storno` again on every `invoices.update` call for a storno invoice. Keez does not return it, and an update without it removes the reference to the reversed invoice.
 - To create a new invoice from a fetched one, remove its `number`, which is now sent to Keez. Otherwise the copy asks for a number that is already in use.
 
 > **Type changes after 1.4.1:** fields that Keez can leave out are now optional: `referenceCurrencyCode`, `exciseAmount` and the discount fields; `countyCode` and `addressDetails` on `Partner`, also in requests, where Keez only requires them for some partners; `itemDescription`, `unVatCategory` and `unVatExemptionReason` on the lines. They could already be `undefined` before.
@@ -370,9 +375,9 @@ Keez does not validate the recipients and reports success even when there are no
 | `isStockable` | `boolean` | No | Whether the item can be used in the stock module |
 
 `UpdateItemRequest` replaces the whole item: it takes the same fields, but `isActive` and `code` are required. Pass the current `code` to keep it; `undefined` makes Keez generate a new one. Make sure the ID exists: Keez documents creating items through the same endpoint, so an unknown ID may create a new item instead of failing.
-`PatchItemRequest` takes any subset of the `UpdateItemRequest` fields except `measureUnitId`: Keez only changes the unit on a full update, so use `updateItem` for that. A patch without any supported field throws a `KeezError`.
+`PatchItemRequest` takes any subset of the `UpdateItemRequest` fields except `measureUnitId`: Keez only changes the unit on a full update, so use `items.update` for that. A patch without any supported field throws a `KeezError`.
 
-`createItem` always creates a new item and ignores an `externalId` on the object you pass, so a fetched item can be copied. To choose the ID yourself, use `createItemWithId`.
+`items.create` always creates a new item and ignores an `externalId` on the object you pass, so a fetched item can be copied. To choose the ID yourself, use `items.createWithId`.
 
 > **Breaking change after 1.4.1:** item fields now use the Keez names. In plain JavaScript, or when an object is built separately from the call, the old names are ignored without an error.
 >
@@ -384,8 +389,8 @@ Keez does not validate the recipients and reports success even when there are no
 > | `vatPercent`, `vatCategoryCode`, `vatExemptionReason` | Removed. The VAT rate follows from `categoryExternalId` |
 > | `itemDescription`, `measureUnitName`, `createdAt`, `updatedAt` | Removed. Keez does not have them |
 >
-> - `categoryExternalId` and `currencyCode` are required to create or update an item, and `updateItem` also requires `isActive` and `code`.
-> - `patchItem` no longer accepts `measureUnitId`.
+> - `categoryExternalId` and `currencyCode` are required to create or update an item, and `items.update` also requires `isActive` and `code`.
+> - `items.patch` no longer accepts `measureUnitId`.
 > - `AllItemsResponse.recordsCount` is optional.
 > - Invoice and item filters are now applied by Keez; before, they were ignored and the full list was returned.
 > - `InvoiceFilterParams.status` only accepts `'Valid'`, `'Draft'` or `'Canceled'`.
@@ -451,7 +456,7 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | `discountNetValueCurrency` | `number` | No | Defaults to the total of the lines |
 | `discountGrossValueCurrency` | `number` | No | Defaults to the total of the lines |
 | `discountVatValueCurrency` | `number` | No | Defaults to the total of the lines |
-| `notes` | `string` | No | Invoice notes, printed at the bottom of the invoice. Sent to Keez as `comments`, and returned under that name by `getInvoiceByExternalId` |
+| `notes` | `string` | No | Invoice notes, printed at the bottom of the invoice. Sent to Keez as `comments`, and returned under that name by `invoices.getById` |
 | `discountType` | `'Percent' \| 'Value'` | No | Global discount type; set only when the discount applies to the whole invoice |
 | `discountPercent` | `number` | No | Global discount percentage (required by Keez when `discountType` is `'Percent'`, not allowed when it is `'Value'`) |
 | `discountValueOnNet` | `boolean` | No | Discount applied on net; defaults to the value the discounted lines share |
@@ -467,7 +472,7 @@ mean a calendar day.
 
 #### Avoiding duplicate invoices
 
-After a timeout or a network error on `createInvoice`, you cannot tell whether Keez created the invoice, and repeating the call can create a second one. Set `number` to prevent this: Keez rejects a number that is already used in the series, so a repeated call throws a `KeezApiError` instead of creating a duplicate. This also makes `retryNonIdempotentRequests` safe for invoices, although a retry can then throw even though the first attempt created the invoice. Find that invoice with `getAllInvoices({ series })` and its number.
+After a timeout or a network error on `invoices.create`, you cannot tell whether Keez created the invoice, and repeating the call can create a second one. Set `number` to prevent this: Keez rejects a number that is already used in the series, so a repeated call throws a `KeezApiError` instead of creating a duplicate. This also makes `retryNonIdempotentRequests` safe for invoices, although a retry can then throw even though the first attempt created the invoice. Find that invoice with `invoices.getAll({ series })` and its number.
 
 Keez accepts any unused number, including one that leaves a gap, and continues the series from the highest one. An `externalId` does not help: the Keez docs list it for invoices, but Keez ignores it and generates its own.
 
@@ -476,7 +481,7 @@ Keez accepts any unused number, including one that leaves a gap, and continues t
 Set `storno` to the series, number and date (YYYYMMDD) of the reversed invoice, and make the quantities and amounts negative. Unit prices stay positive.
 
 ```ts
-await keezApi.createInvoice({
+await keezApi.invoices.create({
     series: 'SERIE',
     documentDate: 20260328,
     dueDate: 20260328,
@@ -532,7 +537,7 @@ await keezApi.createInvoice({
 | `discountNetValue` | `number` | No | Discount net value |
 | `discountGrossValue` | `number` | No | Discount gross value |
 | `discountVatValue` | `number` | No | Discount VAT value |
-| `description` | `string` | No | Line description, printed under the item name. Sent to Keez as `itemDescription`, and returned under that name by `getInvoiceByExternalId`. The item name itself always comes from the catalogue |
+| `description` | `string` | No | Line description, printed under the item name. Sent to Keez as `itemDescription`, and returned under that name by `invoices.getById`. The item name itself always comes from the catalogue |
 
 ### Partner
 
@@ -607,7 +612,7 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 
 | Property | Description |
 |----------|-------------|
-| `operation` | The request that failed, e.g. `invoices.create`. `patchItem` reads the item first, so it can also fail with `items.getById`. It is `auth.token` when the call was canceled while waiting for a token, before it was sent |
+| `operation` | The request that failed, e.g. `invoices.create`. `items.patch` reads the item first, so it can also fail with `items.getById`. It is `auth.token` when the call was canceled while waiting for a token, before it was sent |
 | `code` | Keez `Code`, as a string |
 | `errorId` | Keez `Id`. Quote it when you contact Keez support |
 | `moment` | Keez `Moment`, as Keez sent it |
@@ -630,7 +635,7 @@ Invalid input throws a `KeezValidationError` without making any HTTP request, ex
   requested first.
 - **Iterators:** `count` is set, `pageSize` is not a positive integer, or `offset` is not a non-negative integer. Thrown
   when the first record is read.
-- **`createInvoice` and `updateInvoice`:** the invoice breaks one of the [rules Keez documents](https://app.keez.ro/help/api/invoice_create.html):
+- **`invoices.create` and `invoices.update`:** the invoice breaks one of the [rules Keez documents](https://app.keez.ro/help/api/invoice_create.html):
   - `series`, `currencyCode`, `paymentType`, `partner` or the item ID of a line is missing, or there are no lines
   - `series` contains spaces
   - `partner` has neither `isLegalPerson` nor the `externalId` of an existing partner
@@ -643,7 +648,7 @@ Invalid input throws a `KeezValidationError` without making any HTTP request, ex
 
 ```ts
 try {
-    await keezApi.createInvoice(invoice);
+    await keezApi.invoices.create(invoice);
 } catch (error) {
     if (error instanceof KeezValidationError) {
         console.error(error.problems); // ['series cannot contain spaces', 'items must contain at least one line']
@@ -664,7 +669,7 @@ For a failed HTTP request, `originalError` is a plain object without the request
 | `url` | Requested URL |
 | `responseData` | Response body, `undefined` if there was no response. For PDF downloads it is the decoded JSON or text, not a `Buffer` |
 
-When Keez rejects an invoice, the message of the error thrown by `createInvoice` and `validateInvoice` contains every
+When Keez rejects an invoice, the message of the error thrown by `invoices.create` and `invoices.validate` contains every
 reason Keez gives, e.g. `Failed to create invoice: Erori de validare;Articolul (item-id) nu exista!`. The error codes are in
 `details`.
 
@@ -678,7 +683,7 @@ is also passed to the logger, contains the start of the response body, which can
 > **Security:** up to and including 1.4.1, `originalError` was the raw axios error, which contains your API secret or the
 > bearer token. If you logged these errors or sent them to a service such as Sentry, check whether the secret was exposed.
 
-- `downloadInvoicePdf` now throws a `KeezApiError` if Keez answers with something other than a PDF, such as an HTML page or
+- `invoices.downloadPdf` now throws a `KeezApiError` if Keez answers with something other than a PDF, such as an HTML page or
   an empty body. It used to return those bytes.
 - `originalError` is no longer an axios error, so `axios.isAxiosError(error.originalError)` is now `false`. Read
   `originalError.status` and `originalError.responseData` instead of `originalError.response.status` and
@@ -699,7 +704,7 @@ const keezApi = new KeezApi({
     live: true,
 });
 
-const invoiceId = await keezApi.createInvoice({
+const invoiceId = await keezApi.invoices.create({
     series: 'INV',
     documentDate: 20250101,
     dueDate: 20250115,
@@ -754,7 +759,7 @@ a number. A line with a `discountType` needs all three `discount*Currency` amoun
 > in RON, as below, but its create and update examples send it in EUR (`100`). Check an invoice on staging first.
 
 ```ts
-await keezApi.createInvoice({
+await keezApi.invoices.create({
     series: 'INV',
     documentDate: 20260328,
     dueDate: 20260328,
@@ -796,7 +801,7 @@ await keezApi.createInvoice({
 ### Creating an invoice (v1 -- single item, legacy)
 
 ```ts
-const invoiceId = await keezApi.createInvoice({
+const invoiceId = await keezApi.invoices.create({
     series: 'INV',
     currencyCode: 'RON',
     unitPrice: 400,
@@ -825,11 +830,11 @@ const invoiceId = await keezApi.createInvoice({
 
 ```ts
 // Get all invoices
-const invoices = await keezApi.getAllInvoices();
+const invoices = await keezApi.invoices.getAll();
 console.log(`Total invoices: ${invoices.recordsCount}`);
 
 // Get invoices with filters
-const filteredInvoices = await keezApi.getAllInvoices({
+const filteredInvoices = await keezApi.invoices.getAll({
     status: 'Valid',
     fromDate: 20250101,
     toDate: 20251231,
@@ -840,7 +845,7 @@ const filteredInvoices = await keezApi.getAllInvoices({
 
 ### Iterating over large lists
 
-`getAllInvoices` and `getAllItems` return every record in one response when `count` is left out, which can be very large on old accounts. `iterate` reads the list page by page instead, and requests a page only when you reach it:
+`invoices.getAll` and `items.getAll` return every record in one response when `count` is left out, which can be very large on old accounts. `iterate` reads the list page by page instead, and requests a page only when you reach it:
 
 ```ts
 for await (const invoice of keezApi.invoices.iterate({
@@ -861,7 +866,7 @@ for await (const invoice of keezApi.invoices.iterate({
 ### Getting invoice by ID
 
 ```ts
-const invoice = await keezApi.getInvoiceByExternalId('invoice-external-id');
+const invoice = await keezApi.invoices.getById('invoice-external-id');
 console.log(`Invoice: ${invoice.series}-${invoice.number}`);
 console.log(`Status: ${invoice.status}`);
 // Plain amounts are in RON, except on EUR-only invoices (rate 1).
@@ -876,10 +881,10 @@ if (invoice.grossAmountCurrency !== undefined) {
 
 ```ts
 // Simple email
-const result = await keezApi.sendInvoice('client@example.com', 'invoice-external-id');
+const result = await keezApi.invoices.sendEmail('client@example.com', 'invoice-external-id');
 
 // With CC and BCC
-const resultWithCc = await keezApi.sendInvoice(
+const resultWithCc = await keezApi.invoices.sendEmail(
     {
         to: 'client@example.com',
         cc: ['accounting@example.com'],
@@ -895,7 +900,7 @@ const resultWithCc = await keezApi.sendInvoice(
 import { KeezApi, ItemCategory, MeasureUnit } from 'keez-invoicing';
 
 // Create an item
-const itemId = await keezApi.createItem({
+const itemId = await keezApi.items.create({
     name: 'Consulting Service',
     currencyCode: 'RON',
     categoryExternalId: ItemCategory.MISCSRV,
@@ -903,13 +908,13 @@ const itemId = await keezApi.createItem({
 });
 
 // Get all items
-const items = await keezApi.getAllItems({ isActive: true });
+const items = await keezApi.items.getAll({ isActive: true });
 
 // Get item by ID
-const item = await keezApi.getItemByExternalId(itemId);
+const item = await keezApi.items.getById(itemId);
 
 // Partially update an item
-await keezApi.patchItem(itemId, { name: 'Senior Consulting Service' });
+await keezApi.items.patch(itemId, { name: 'Senior Consulting Service' });
 ```
 
 ### Using resource-scoped sub-clients
@@ -941,24 +946,24 @@ const paymentTypes = await keezApi.nomenclature.paymentTypes();
 
 ```ts
 // Validate an invoice
-await keezApi.validateInvoice('invoice-external-id');
+await keezApi.invoices.validate('invoice-external-id');
 
 // Submit to eFactura (Romanian electronic invoicing)
-const uploadIndex = await keezApi.submitInvoiceToEfactura('invoice-external-id');
+const uploadIndex = await keezApi.invoices.submitEfactura('invoice-external-id');
 
 // Download invoice PDF
-const pdfBuffer = await keezApi.downloadInvoicePdf('invoice-external-id');
+const pdfBuffer = await keezApi.invoices.downloadPdf('invoice-external-id');
 fs.writeFileSync('invoice.pdf', pdfBuffer);
 
 // Download it with the file name sent by Keez, which can be missing
-const { fileName, data } = await keezApi.downloadInvoicePdfFile('invoice-external-id');
+const { fileName, data } = await keezApi.invoices.downloadPdfFile('invoice-external-id');
 fs.writeFileSync(fileName ?? 'invoice.pdf', data);
 
 // Cancel an invoice
-await keezApi.cancelInvoice('invoice-external-id');
+await keezApi.invoices.cancel('invoice-external-id');
 
 // Delete an invoice
-await keezApi.deleteInvoice('invoice-external-id');
+await keezApi.invoices.delete('invoice-external-id');
 ```
 
 ### Error handling
@@ -967,7 +972,7 @@ await keezApi.deleteInvoice('invoice-external-id');
 import { KeezAuthError, KeezApiError, KeezError, KeezNetworkError } from 'keez-invoicing';
 
 try {
-    const invoices = await keezApi.getAllInvoices();
+    const invoices = await keezApi.invoices.getAll();
 } catch (error) {
     if (error instanceof KeezAuthError) {
         console.error('Authentication failed:', error.message);
