@@ -1,6 +1,7 @@
 import { InvoiceLineItem, InvoiceRequestV2 } from '@/dto/invoices';
 import { toPartnerBody } from '@/api/invoices/partnerMapper';
 import { buildV2CurrencyFields } from '@/helpers/invoiceCurrency';
+import { toDateNumber } from '@/helpers/invoiceDate';
 import { roundAmount } from '@/helpers/roundAmount';
 
 type LineAmounts = Partial<
@@ -90,8 +91,8 @@ export function buildV2Body(inv: InvoiceRequestV2) {
     return {
         series: inv.series,
         number: inv.number,
-        documentDate: inv.documentDate,
-        dueDate: inv.dueDate,
+        documentDate: toDateNumber(inv.documentDate, 'documentDate'),
+        dueDate: toDateNumber(inv.dueDate, 'dueDate'),
         currencyCode: inv.currencyCode,
         paymentTypeId: inv.paymentType,
         vatOnCollection: inv.vatOnCollection ?? false,

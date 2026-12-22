@@ -1,17 +1,17 @@
-import { KeezError } from '@/errors/KeezError';
+import { KeezValidationError } from '@/errors/KeezError';
 import { SendInvoiceEmailParams } from '@/dto/invoices';
 
 function requireEmail(email: unknown, field: string): string {
     // Only catches missing, blank and obviously wrong values; it is not a full format check
     if (typeof email !== 'string' || !email.includes('@')) {
-        throw new KeezError(`Invalid "${field}" recipient: expected an email address`);
+        throw new KeezValidationError(`Invalid "${field}" recipient: expected an email address`);
     }
     return email;
 }
 
 function joinEmails(emails: unknown, field: string): string {
     if (!Array.isArray(emails)) {
-        throw new KeezError(`Invalid "${field}" recipients: expected an array of email addresses`);
+        throw new KeezValidationError(`Invalid "${field}" recipients: expected an array of email addresses`);
     }
     return emails.map(email => requireEmail(email, field)).join(',');
 }

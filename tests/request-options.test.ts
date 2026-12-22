@@ -30,7 +30,15 @@ function recordTimeouts(api: KeezApi) {
 }
 
 const item = { name: 'Item' } as CreateItemRequest & { isActive: boolean; code: string };
-const invoice = { items: [], partner: {} } as unknown as InvoiceRequestV2;
+const invoice = {
+    series: 'INV',
+    documentDate: 20260101,
+    dueDate: 20260131,
+    currencyCode: 'RON',
+    paymentType: 3,
+    partner: { externalId: 'partner-1' },
+    items: [{ itemExternalId: 'item-1' }],
+} as unknown as InvoiceRequestV2;
 
 const calls: [string, (api: KeezApi, options: KeezRequestOptions) => Promise<unknown>][] = [
     ['getAllInvoices', (api, options) => api.getAllInvoices(undefined, options)],

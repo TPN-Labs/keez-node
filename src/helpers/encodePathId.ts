@@ -1,4 +1,4 @@
-import { KeezError } from '@/errors/KeezError';
+import { KeezValidationError } from '@/errors/KeezError';
 import { requireId } from '@/helpers/requireId';
 
 /**
@@ -9,7 +9,7 @@ import { requireId } from '@/helpers/requireId';
 export function encodePathId(id: string, label = 'external ID'): string {
     const segment = requireId(id, label);
     if (segment === '.' || segment === '..' || /[/\\]/.test(segment)) {
-        throw new KeezError(`Invalid ${label}: ${JSON.stringify(segment)}`);
+        throw new KeezValidationError(`Invalid ${label}: ${JSON.stringify(segment)}`);
     }
     return encodeURIComponent(segment);
 }

@@ -1,4 +1,5 @@
-import { KeezError } from '@/errors/KeezError';
+import { KeezValidationError } from '@/errors/KeezError';
+import { isBlank } from '@/helpers/isBlank';
 import { safeStringify } from '@/helpers/safeStringify';
 
 /**
@@ -6,8 +7,10 @@ import { safeStringify } from '@/helpers/safeStringify';
  * anything, such as an array that a query string parser made from a repeated parameter.
  */
 export function requireId(id: unknown, label = 'external ID'): string {
-    if (typeof id !== 'string' || id === '') {
-        throw new KeezError(`Invalid ${label}: ${id === '' ? '""' : safeStringify(id)}`);
+    if (typeof id !== 'string' || isBlank(id)) {
+        throw new KeezValidationError(
+            `Invalid ${label}: ${typeof id === 'string' ? JSON.stringify(id) : safeStringify(id)}`
+        );
     }
     return id;
 }

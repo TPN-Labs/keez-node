@@ -7,6 +7,7 @@ export {
     KeezError,
     KeezAuthError,
     KeezApiError,
+    KeezValidationError,
     KeezNetworkError,
     PaymentType,
     MeasureUnit,

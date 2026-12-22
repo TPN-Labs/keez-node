@@ -89,10 +89,12 @@ describe('Error messages', () => {
     describe('rejected invoice', () => {
         const invoice = {
             series: 'PDI',
+            documentDate: 20260101,
+            dueDate: 20260131,
             currencyCode: 'RON',
             paymentType: 3,
-            partner: { partnerName: 'Test', countryCode: 'RO' },
-            items: [],
+            partner: { isLegalPerson: true, partnerName: 'Test', countryCode: 'RO' },
+            items: [{ itemExternalId: 'item-1' }],
         } as unknown as InvoiceRequestV2;
         const calls: [string, string, string, string, (api: KeezApi) => Promise<unknown>][] = [
             [

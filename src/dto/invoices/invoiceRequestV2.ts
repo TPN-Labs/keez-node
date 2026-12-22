@@ -1,5 +1,6 @@
 import { PaymentType } from '@/config/paymentType';
 import { Partner, PartnerReference } from '@/dto/createInvoiceRequest';
+import { InvoiceDate } from '@/helpers/invoiceDate';
 import { InvoiceStorno } from '@/dto/invoiceResponse';
 
 export interface InvoiceLineItem {
@@ -46,8 +47,8 @@ export interface InvoiceRequestV2 {
      * An update without it keeps the current number.
      */
     readonly number?: number;
-    readonly documentDate: number;
-    readonly dueDate: number;
+    readonly documentDate: InvoiceDate;
+    readonly dueDate: InvoiceDate;
     readonly currencyCode: string;
     readonly paymentType: PaymentType;
     readonly partner: Partner | PartnerReference;

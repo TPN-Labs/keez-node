@@ -154,17 +154,5 @@ describe('IDs in requests', () => {
                 expect(path.startsWith(`${publicApi}/a%3Fb/`)).toBe(true);
             }
         });
-
-        it.each([[''], ['..'], ['x/../tenantB'], [undefined]])('should be rejected when it is %j', async clientEid => {
-            const api = new KeezApi({
-                applicationId: 'app',
-                clientEid: clientEid as string,
-                secret: 'secret',
-                live: false,
-            });
-
-            await expect(call(api, 'id-1')).rejects.toThrow('Invalid client EID');
-            expect(requestedPaths).toEqual([]);
-        });
     });
 });

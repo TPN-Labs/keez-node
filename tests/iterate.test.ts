@@ -6,7 +6,7 @@ import {
     IterateParams,
     KeezApi,
     KeezApiError,
-    KeezError,
+    KeezValidationError,
 } from '@/index';
 
 const stagingDomain = 'https://staging.keez.ro';
@@ -121,7 +121,7 @@ describe('Iterating over lists', () => {
 
             const error = await iterate({ pageSize: pageSize as number }).catch(e => e);
 
-            expect(error).toBeInstanceOf(KeezError);
+            expect(error).toBeInstanceOf(KeezValidationError);
             expect(error.message).toBe(`Invalid "pageSize": expected a positive integer, got ${pageSize}`);
             expect(queries).toHaveLength(0);
         });
@@ -131,7 +131,7 @@ describe('Iterating over lists', () => {
 
             const error = await iterate({ offset: offset as number }).catch(e => e);
 
-            expect(error).toBeInstanceOf(KeezError);
+            expect(error).toBeInstanceOf(KeezValidationError);
             expect(error.message).toBe(`Invalid "offset": expected a non-negative integer, got ${offset}`);
             expect(queries).toHaveLength(0);
         });

@@ -30,7 +30,7 @@ npm install keez-invoicing
 | `secret` | `string` | Yes | - | API secret |
 | `live` | `boolean` | Yes | - | `true` for production (`app.keez.ro`), `false` for staging (`staging.keez.ro`) |
 | `logger` | `KeezLogger` | No | no-op | Custom logger implementing the `KeezLogger` interface |
-| `maxRetries` | `number` | No | `3` | Maximum retries for transient failures (429, 502, 503, 504, network errors). Set to `0` to disable |
+| `maxRetries` | `number` | No | `3` | Maximum retries for transient failures (429, 502, 503, 504, network errors). Set to `0` to disable. A negative or fractional value or `NaN` throws a `KeezValidationError` |
 | `retryBaseDelayMs` | `number` | No | `1000` | Longest possible delay before the first retry, in milliseconds. Doubles on every retry |
 | `retryMaxDelayMs` | `number` | No | `30000` | Upper limit of any delay before a retry, including one asked for by `Retry-After`, in milliseconds |
 | `timeoutMs` | `number` | No | `30000` | Timeout of a single request attempt, in milliseconds. Set to `0` for no timeout. PDF downloads always get at least `60000` |
@@ -244,6 +244,7 @@ import {
     InvoiceRequest,
     InvoiceRequestV2,
     InvoiceLineItem,
+    InvoiceDate,
     Partner,
     LegalPartner,
     NaturalPartner,
@@ -276,6 +277,7 @@ import {
     KeezError,
     KeezAuthError,
     KeezApiError,
+    KeezValidationError,
     KeezNetworkError,
     KeezErrorDetail,
 } from 'keez-invoicing';
@@ -408,8 +410,8 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | `netAmount` | `number` | Yes | Net amount |
 | `vatAmount` | `number` | Yes | VAT amount |
 | `grossAmount` | `number` | Yes | Gross amount |
-| `documentDate` | `number` | No | Document date (YYYYMMDD). Defaults to today's date in Romania, whatever the time zone of the host |
-| `dueDate` | `number` | No | Due date (YYYYMMDD). Defaults to today's date in Romania, or to `documentDate` if that is later |
+| `documentDate` | `InvoiceDate` | No | Document date, see [Invoice dates](#invoice-dates). Defaults to today's date in Romania, whatever the time zone of the host |
+| `dueDate` | `InvoiceDate` | No | Due date, see [Invoice dates](#invoice-dates). Defaults to today's date in Romania, or to `documentDate` if that is later |
 | `measureUnitId` | `number` | No | Measure unit ID |
 | `quantity` | `number` | No | Quantity |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
@@ -428,8 +430,8 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | Property | Type | Required | Description |
 |----------|------|----------|-------------|
 | `series` | `string` | Yes | Invoice series |
-| `documentDate` | `number` | Yes | Document date (YYYYMMDD) |
-| `dueDate` | `number` | Yes | Due date (YYYYMMDD) |
+| `documentDate` | `InvoiceDate` | Yes | Document date, see [Invoice dates](#invoice-dates) |
+| `dueDate` | `InvoiceDate` | Yes | Due date, see [Invoice dates](#invoice-dates) |
 | `currencyCode` | `string` | Yes | Currency code (e.g., 'RON') |
 | `paymentType` | `PaymentType` | Yes | Payment type |
 | `partner` | `Partner \| PartnerReference` | Yes | Partner/client details |
@@ -456,6 +458,12 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 
 Line amounts are rounded to 2 decimals, and the invoice-level totals (net, VAT, gross, excise and discount values) are the sums of the rounded lines. A net, VAT or gross total is left out if a line lacks that amount.
 For a global discount, Keez requires every line to carry the same discount settings as the invoice, along with its own discount values.
+
+#### Invoice dates
+
+`InvoiceDate` is a `yyyyMMdd` number (`20260131`), a `'YYYY-MM-DD'` string or a `Date`. A `Date` is a moment in time, so
+it stands for the day it falls on in Romania, whatever the time zone of the host. Use a number or a string if you
+mean a calendar day.
 
 #### Avoiding duplicate invoices
 
@@ -589,7 +597,8 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 
 | Class | Description |
 |-------|-------------|
-| `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and`, an ID that is empty, not a string, or contains a slash where it is part of the URL, or a missing or invalid email recipient |
+| `KeezError` | Base error class with `statusCode` and `originalError` properties. Catch it to handle every error of this library |
+| `KeezValidationError` | Invalid input, rejected before it is sent (extends `KeezError`). `problems` lists everything that is wrong. See [Input validation](#input-validation) |
 | `KeezAuthError` | Authentication errors (extends `KeezError`), including a successful token response without a usable token |
 | `KeezApiError` | API request errors (extends `KeezError`) |
 | `KeezNetworkError` | No complete response was received, e.g. after a timeout or a lost connection (extends `KeezApiError`). `statusCode` is only set when the connection was lost after a successful status had arrived |
@@ -608,6 +617,42 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 After a `KeezNetworkError`, Keez may still have applied the request. Before you repeat a write, such as creating an
 invoice, check whether it went through. The same applies to a `KeezApiError` with `statusCode` 502, 503 or 504, which
 comes from a gateway in front of Keez.
+
+#### Input validation
+
+Invalid input throws a `KeezValidationError` without making any HTTP request, except where noted:
+
+- **Constructor:** `applicationId`, `clientEid` or `secret` is missing or blank, `clientEid` contains a slash, or
+  `maxRetries` is not a whole number of at least 0.
+- **IDs:** empty, not a string, or containing a slash where the ID is part of the URL.
+- **Email recipients:** missing or invalid.
+- **Filters and item patches:** a filter value contains the word `and`, or a patch has nothing to change. A token may be
+  requested first.
+- **Iterators:** `count` is set, `pageSize` is not a positive integer, or `offset` is not a non-negative integer. Thrown
+  when the first record is read.
+- **`createInvoice` and `updateInvoice`:** the invoice breaks one of the [rules Keez documents](https://app.keez.ro/help/api/invoice_create.html):
+  - `series`, `currencyCode`, `paymentType`, `partner` or the item ID of a line is missing, or there are no lines
+  - `series` contains spaces
+  - `partner` has neither `isLegalPerson` nor the `externalId` of an existing partner
+  - a date is not a real day, or `dueDate` is before `documentDate`
+  - a new natural person has no `addressDetails`, which Keez requires even with a CNP
+  - `discountPercent` of a `'Percent'` discount is missing, or is 100 or more
+  - `discountNetValue` of a line is not below its `originalNetAmount`: Keez also rejects a full discount
+  - a line does not have the `discountType` of a global discount, or the `discountPercent` of a `'Percent'` one
+  - the exchange rate or a currency amount is missing, see [Foreign currency invoices](#foreign-currency-invoices)
+
+```ts
+try {
+    await keezApi.createInvoice(invoice);
+} catch (error) {
+    if (error instanceof KeezValidationError) {
+        console.error(error.problems); // ['series cannot contain spaces', 'items must contain at least one line']
+    }
+}
+```
+
+Currency amounts are only checked once the exchange rate is valid. Other missing line amounts are not checked: Keez decides
+whether to accept them.
 
 For a failed HTTP request, `originalError` is a plain object without the request headers and body, also available as the standard `cause`:
 
@@ -807,7 +852,7 @@ for await (const invoice of keezApi.invoices.iterate({
 }
 ```
 
-- It takes the same filters as the list call, with `pageSize` (default 100) in place of `count`, which throws a `KeezError`. `offset` sets where to start.
+- It takes the same filters as the list call, with `pageSize` (default 100) in place of `count`, which throws a `KeezValidationError`. `offset` sets where to start.
 - Every page is a separate request, and Keez does not document how it sorts records with equal values. End `order` with properties that together are unique, such as `series` and `number`, so that no record moves to another page.
 - Pages are read by position, so records created or deleted in the meantime can make it skip or repeat some. Collect the records first if you delete them or change what you filter or sort by.
 - If `setLive` switches the environment after `iterate` was called, the next page throws a `KeezError`.

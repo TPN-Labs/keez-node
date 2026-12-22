@@ -19,7 +19,15 @@ const UNAUTHORIZED_BODY = {
     statusCode: 'UNAUTHORIZED',
 };
 
-const invoice = { items: [], partner: { partnerName: 'Test', countryCode: 'RO' } } as unknown as InvoiceRequestV2;
+const invoice = {
+    series: 'INV',
+    documentDate: 20260101,
+    dueDate: 20260131,
+    currencyCode: 'RON',
+    paymentType: 3,
+    partner: { externalId: 'partner-1' },
+    items: [{ itemExternalId: 'item-1' }],
+} as unknown as InvoiceRequestV2;
 const item = { name: 'Item', measureUnitId: MeasureUnit.PIECE } as CreateItemRequest;
 
 const operations: [string, (api: KeezApi) => Promise<unknown>][] = [
