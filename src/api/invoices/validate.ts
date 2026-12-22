@@ -1,5 +1,4 @@
 import axios, { AxiosInstance } from 'axios';
-import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { toApiError } from '@/helpers/apiError';
 import { getValidationErrorMessage } from '@/helpers/errorMessage';
@@ -13,6 +12,7 @@ interface ValidateInvoiceParams {
     readonly bearerToken: string;
     readonly invoiceId: string;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -30,7 +30,7 @@ export async function apiValidateInvoice(params: ValidateInvoiceParams): Promise
                 Authorization: `Bearer ${params.bearerToken}`,
                 'Content-Type': 'application/json',
             },
-            timeout: HTTP_REQUEST_TIMEOUT_MS,
+            signal: params.signal,
         });
 
         return 'VALIDATED';

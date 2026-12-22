@@ -53,7 +53,7 @@ export function toUnexpectedResponseError(
     response: AxiosResponse<unknown>,
     log: KeezLogger
 ): KeezApiError {
-    const body = safeStringify(response.data);
+    const body = safeStringify(decodeBody(response.data));
     const shownBody = body.length > MAX_BODY_LENGTH ? `${body.slice(0, MAX_BODY_LENGTH)}...` : body || '(empty body)';
     const message = `${action}: Keez returned ${problem} (HTTP ${response.status}): ${shownBody}`;
     log.error(message);

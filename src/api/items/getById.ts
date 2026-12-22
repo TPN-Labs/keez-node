@@ -1,6 +1,5 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { ItemResponse } from '@/dto/items';
-import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { toApiError } from '@/helpers/apiError';
 import { toUnexpectedResponseError } from '@/helpers/errorMessage';
@@ -14,6 +13,7 @@ interface GetItemByIdParams {
     readonly bearerToken: string;
     readonly itemId: string;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -28,7 +28,7 @@ export async function apiGetItemById(params: GetItemByIdParams): Promise<ItemRes
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
             },
-            timeout: HTTP_REQUEST_TIMEOUT_MS,
+            signal: params.signal,
         });
     } catch (error) {
         throw toApiError(error, {

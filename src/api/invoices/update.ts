@@ -1,7 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { InvoiceRequestV2 } from '@/dto/invoices';
 import { buildV2Body } from '@/api/invoices/buildV2Body';
-import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { toApiError } from '@/helpers/apiError';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
@@ -14,6 +13,7 @@ interface UpdateInvoiceParams {
     readonly invoiceId: string;
     readonly invoice: InvoiceRequestV2;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -30,7 +30,7 @@ export async function apiUpdateInvoice(params: UpdateInvoiceParams): Promise<voi
                 Authorization: `Bearer ${params.bearerToken}`,
                 'Content-Type': 'application/json',
             },
-            timeout: HTTP_REQUEST_TIMEOUT_MS,
+            signal: params.signal,
         });
     } catch (error) {
         throw toApiError(error, {

@@ -1,5 +1,4 @@
 import axios, { AxiosInstance } from 'axios';
-import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { toApiError } from '@/helpers/apiError';
 import { encodeClientEid } from '@/helpers/encodePathId';
@@ -12,6 +11,7 @@ interface CancelInvoiceParams {
     readonly bearerToken: string;
     readonly invoiceId: string;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -30,7 +30,7 @@ export async function apiCancelInvoice(params: CancelInvoiceParams): Promise<voi
                 Authorization: `Bearer ${params.bearerToken}`,
                 'Content-Type': 'application/json',
             },
-            timeout: HTTP_REQUEST_TIMEOUT_MS,
+            signal: params.signal,
         });
     } catch (error) {
         throw toApiError(error, {

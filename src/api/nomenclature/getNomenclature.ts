@@ -1,5 +1,4 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
-import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { toApiError } from '@/helpers/apiError';
 import { toUnexpectedResponseError } from '@/helpers/errorMessage';
@@ -8,6 +7,7 @@ export interface NomenclatureParams {
     readonly baseDomain: string;
     readonly bearerToken: string;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -31,7 +31,7 @@ export async function getNomenclature<T>(
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
             },
-            timeout: HTTP_REQUEST_TIMEOUT_MS,
+            signal: params.signal,
         });
     } catch (error) {
         throw toApiError(error, { operation, failure: action, logPrefix: `Error getting ${name}`, log });

@@ -1,6 +1,5 @@
 import axios, { AxiosInstance } from 'axios';
 import { SendInvoiceEmailParams } from '@/dto/invoices';
-import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { buildRecipients } from '@/helpers/buildRecipients';
 import { toApiError } from '@/helpers/apiError';
@@ -14,6 +13,7 @@ interface SendInvoiceParams {
     readonly emailParams?: SendInvoiceEmailParams;
     readonly invoiceId: string;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -39,7 +39,7 @@ export async function apiSendInvoice(params: SendInvoiceParams): Promise<string>
                 Authorization: `Bearer ${params.bearerToken}`,
                 'Content-Type': 'application/json',
             },
-            timeout: HTTP_REQUEST_TIMEOUT_MS,
+            signal: params.signal,
         });
 
         return 'SENT';

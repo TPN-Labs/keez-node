@@ -179,6 +179,40 @@ describe('Structured error fields', () => {
         expect(error.originalError).toMatchObject({ code: 'ECONNABORTED' });
     });
 
+    describe('canceled call', () => {
+        it('should not be a network error, whether or not the response had started', async () => {
+            for (const startResponse of [false, true]) {
+                const controller = new AbortController();
+                const server = createServer((request, response) => {
+                    request.resume();
+                    if (startResponse) {
+                        response.writeHead(200, { 'Content-Length': '1000' });
+                        response.write('{');
+                    }
+                    setTimeout(() => controller.abort(), 50);
+                });
+                await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+                const baseDomain = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+                const params = { baseDomain, appId: 'a', appClientId: 'c', bearerToken: 't', item };
+                const httpClient = axios.create({ proxy: false });
+
+                const error = await catchError(apiCreateItem({ ...params, httpClient, signal: controller.signal }));
+                await new Promise(resolve => server.close(resolve));
+
+                expect(error).not.toBeInstanceOf(KeezNetworkError);
+                expect(error.originalError).toMatchObject({ code: 'ERR_CANCELED' });
+                expect(error.operation).toBe('items.create');
+            }
+        });
+
+        it('should name the token request when it was canceled before the call was sent', async () => {
+            const error = await catchError(keezApi.items.create(item, { signal: AbortSignal.abort() }));
+
+            expect(error).not.toBeInstanceOf(KeezNetworkError);
+            expect(error.operation).toBe('auth.token');
+        });
+    });
+
     describe('connection lost while the response is being received', () => {
         /** Sends the status and part of the body, then drops the connection. */
         async function cutOff(status: number) {

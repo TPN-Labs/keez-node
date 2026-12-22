@@ -26,6 +26,10 @@ export function toApiError(error: unknown, context: ApiErrorContext): KeezApiErr
     const errorMessage = describe(error);
     log.error(`${logPrefix}: ${errorMessage}`);
     const message = `${failure}: ${errorMessage}`;
+    // The caller ended this request, so it says nothing about the network
+    if (axios.isCancel(error)) {
+        return new KeezApiError(message, undefined, error, { operation });
+    }
     // A request with a successful status only fails when the rest of the response is lost or unreadable
     if (!error.response || isSuccessful(error.response.status)) {
         return new KeezNetworkError(message, error.response?.status, error, { operation });
