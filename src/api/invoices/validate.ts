@@ -3,6 +3,8 @@ import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { encodeClientEid } from '@/helpers/encodePathId';
+import { requireId } from '@/helpers/requireId';
 
 interface ValidateInvoiceParams {
     readonly appId: string;
@@ -17,9 +19,9 @@ interface ValidateInvoiceParams {
 export async function apiValidateInvoice(params: ValidateInvoiceParams): Promise<string> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/invoices/valid`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/invoices/valid`;
     const body = {
-        externalId: params.invoiceId,
+        externalId: requireId(params.invoiceId),
     };
 
     try {

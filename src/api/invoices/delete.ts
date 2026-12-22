@@ -3,6 +3,8 @@ import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { encodeClientEid } from '@/helpers/encodePathId';
+import { requireId } from '@/helpers/requireId';
 
 interface DeleteInvoiceParams {
     readonly baseDomain: string;
@@ -17,7 +19,10 @@ interface DeleteInvoiceParams {
 export async function apiDeleteInvoice(params: DeleteInvoiceParams): Promise<void> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/invoices`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/invoices`;
+    const body = {
+        externalId: requireId(params.invoiceId),
+    };
 
     try {
         await client.delete(url, {
@@ -25,9 +30,7 @@ export async function apiDeleteInvoice(params: DeleteInvoiceParams): Promise<voi
                 Authorization: `Bearer ${params.bearerToken}`,
                 'Content-Type': 'application/json',
             },
-            data: {
-                externalId: params.invoiceId,
-            },
+            data: body,
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
     } catch (error) {
