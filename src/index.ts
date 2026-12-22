@@ -1,4 +1,6 @@
 export { KeezApi } from './keezApi';
+// Types only: the sub-clients are created by `KeezApi`
+export type { InvoiceClient, ItemClient, NomenclatureClient } from './keezApi';
 export {
     KeezError,
     KeezAuthError,

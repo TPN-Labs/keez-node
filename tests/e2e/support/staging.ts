@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { noopLogger } from '@/helpers/keezLogger';
 import { createHttpClient } from '@/http/createHttpClient';
+import { KeezSession } from '@/http/keezSession';
 import { KeezApi } from '@/keezApi';
 
 const { KEEZ_STAGING_APP_ID = '', KEEZ_STAGING_CLIENT_EID = '', KEEZ_STAGING_SECRET = '' } = process.env;
@@ -20,6 +21,13 @@ type Resource = 'invoices' | 'items';
 
 // The client of the library, so that these reads survive the same transient errors as its own
 const httpClient = createHttpClient({ logger: noopLogger });
+const session = new KeezSession({
+    appId: KEEZ_STAGING_APP_ID,
+    apiSecret: KEEZ_STAGING_SECRET,
+    isLive: false,
+    httpClient,
+    logger: noopLogger,
+});
 
 /** Reads one record as Keez sends it, because the library renames or drops some fields. */
 export async function fetchRawRecord(resource: Resource, externalId: string): Promise<unknown> {
@@ -66,8 +74,8 @@ export async function cleanUp(steps: ReadonlyArray<() => Promise<void>>): Promis
 }
 
 async function fetchRaw(path: string): Promise<unknown> {
-    const token = await keezApi.ensureValidToken();
-    const url = `${keezApi.getBaseDomain()}/api/v1.0/public-api/${KEEZ_STAGING_CLIENT_EID}/${path}`;
+    const token = await session.getToken();
+    const url = `${session.getBaseDomain()}/api/v1.0/public-api/${KEEZ_STAGING_CLIENT_EID}/${path}`;
     try {
         const response = await httpClient.get<unknown>(url, { headers: { Authorization: `Bearer ${token}` } });
         return response.data;

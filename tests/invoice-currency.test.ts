@@ -6,10 +6,10 @@ import { PaymentType } from '@/config/paymentType';
 import { InvoiceRequest, Partner } from '@/dto/createInvoiceRequest';
 import { InvoiceLineItem, InvoiceRequestV2 } from '@/dto/invoices';
 import { KeezError } from '@/errors/KeezError';
+import { startTestCall } from './support/startTestCall';
 
 const baseDomain = 'https://staging.keez.ro';
 const invoicesPath = '/api/v1.0/public-api/test-client-eid/invoices';
-const common = { baseDomain, appId: 'app', appClientId: 'test-client-eid', bearerToken: 'token' };
 
 type Body = Record<string, unknown> & { invoiceDetails: Record<string, unknown>[] };
 
@@ -118,7 +118,7 @@ async function createdBody(invoice: InvoiceRequest | InvoiceRequestV2): Promise<
             return true;
         })
         .reply(200, { externalId: 'inv-1' });
-    await apiCreateInvoice({ ...common, invoice });
+    await apiCreateInvoice(startTestCall(), invoice);
     return sent!;
 }
 
@@ -130,7 +130,7 @@ async function updatedBody(invoice: InvoiceRequestV2): Promise<Body> {
             return true;
         })
         .reply(200);
-    await apiUpdateInvoice({ ...common, invoiceId: 'inv-1', invoice });
+    await apiUpdateInvoice(startTestCall(), 'inv-1', invoice);
     return sent!;
 }
 
@@ -372,7 +372,7 @@ describe('missing currency data', () => {
     ])('rejects a EUR invoice without %s before calling Keez', async field => {
         const scope = nock(baseDomain).post(invoicesPath).reply(200, { externalId: 'inv-1' });
 
-        const call = apiCreateInvoice({ ...common, invoice: without(eurV1, field) });
+        const call = apiCreateInvoice(startTestCall(), without(eurV1, field));
 
         await expect(call).rejects.toThrow(KeezError);
         await expect(call).rejects.toThrow(`${field} is required`);
@@ -400,7 +400,7 @@ describe('reading and updating a foreign currency invoice', () => {
                 paymentTypeId: eurV2.paymentType,
                 invoiceDetails: [eurItem],
             });
-        const invoice = await apiGetInvoiceByExternalId({ ...common, invoiceId: 'inv-1' });
+        const invoice = await apiGetInvoiceByExternalId(startTestCall(), 'inv-1');
 
         const body = await updatedBody({ ...invoice, dueDate: 20260430, paymentType: invoice.paymentTypeId });
 

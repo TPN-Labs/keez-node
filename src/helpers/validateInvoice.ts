@@ -2,13 +2,22 @@ import { InvoiceRequest, Partner, PartnerReference } from '@/dto/createInvoiceRe
 import { InvoiceLineItem, InvoiceRequestV2 } from '@/dto/invoices';
 import { KeezValidationError } from '@/errors/KeezError';
 import { getCurrentDateNumber } from '@/helpers/currentDate';
-import { buildV1CurrencyFields, buildV2CurrencyFields } from '@/helpers/invoiceCurrency';
+import { buildCurrencyFields, checkV1CurrencyFields } from '@/helpers/invoiceCurrency';
 import { InvoiceDate, toDateNumber } from '@/helpers/invoiceDate';
 import { isBlank } from '@/helpers/isBlank';
 import { roundAmount } from '@/helpers/roundAmount';
 
 // Keez documents 100% as the limit, but also rejects a discount of the whole line, as observed on staging
 const FULL_DISCOUNT_PERCENT = 100;
+
+const V1_AMOUNTS = [
+    'originalNetAmount',
+    'originalVatAmount',
+    'netAmount',
+    'vatAmount',
+    'grossAmount',
+    'exciseAmount',
+] as const;
 
 type Discount = Pick<InvoiceLineItem, 'discountType' | 'discountPercent'>;
 
@@ -119,7 +128,19 @@ function checkV2(problems: string[], invoice: InvoiceRequestV2): void {
         }
     }
     if (hasEveryLine) {
-        collect(problems, () => buildV2CurrencyFields(invoice));
+        collect(problems, () => buildCurrencyFields(invoice));
+    }
+}
+
+/** An amount that is not a number would reach Keez as null. A missing one is left for Keez to judge. */
+function checkV1Amounts(problems: string[], invoice: InvoiceRequest): void {
+    for (const field of V1_AMOUNTS) {
+        const problem = `${field} must be a valid number`;
+        const isUnreadable = !isBlank(invoice[field]) && !Number.isFinite(Number(invoice[field]));
+        // The currency check may have reported the excise amount already
+        if (isUnreadable && !problems.includes(problem)) {
+            problems.push(problem);
+        }
     }
 }
 
@@ -135,7 +156,8 @@ function checkV1(problems: string[], invoice: InvoiceRequest): void {
     if (isBlank(invoice.itemId)) {
         problems.push('itemId is required');
     }
-    collect(problems, () => buildV1CurrencyFields(invoice));
+    collect(problems, () => checkV1CurrencyFields(invoice));
+    checkV1Amounts(problems, invoice);
 }
 
 function validate<T extends InvoiceRequest | InvoiceRequestV2>(
