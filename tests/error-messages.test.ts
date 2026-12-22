@@ -1,5 +1,6 @@
 import nock from 'nock';
 import { KeezApi } from '@/keezApi';
+import { InvoiceRequestV2 } from '@/dto/invoices';
 import { KeezApiError } from '@/errors/KeezError';
 import { decodeBody } from '@/helpers/decodeBody';
 import { getErrorMessage } from '@/helpers/errorMessage';
@@ -83,6 +84,96 @@ describe('Error messages', () => {
         const error = await catchError(keezApi.getAllInvoices());
 
         expect(error.message).toBe('Failed to get all invoices: Request failed with status code 400');
+    });
+
+    describe('rejected invoice', () => {
+        const invoice = {
+            series: 'PDI',
+            currencyCode: 'RON',
+            paymentType: 3,
+            partner: { partnerName: 'Test', countryCode: 'RO' },
+            items: [],
+        } as unknown as InvoiceRequestV2;
+        const calls: [string, string, string, string, (api: KeezApi) => Promise<unknown>][] = [
+            [
+                'createInvoice',
+                '/invoices',
+                'Failed to create invoice',
+                'Error creating invoice',
+                api => api.createInvoice(invoice),
+            ],
+            [
+                'validateInvoice',
+                '/invoices/valid',
+                'Failed to validate invoice',
+                'Error validating invoice (id: inv-123)',
+                api => api.validateInvoice('inv-123'),
+            ],
+        ];
+
+        describe.each(calls)('%s', (_name, path, thrownPrefix, loggedPrefix, call) => {
+            async function reject(body: nock.Body) {
+                nock(BASE_DOMAIN).post(`${API_PATH}${path}`).reply(500, body);
+                return catchError(call(keezApi));
+            }
+
+            it('should show the message of each error', async () => {
+                const body = {
+                    Code: '500',
+                    Message: 'Validare esuata',
+                    errors: [
+                        { code: 'X1', message: 'dueDate < documentDate' },
+                        { code: 'X2', message: 'series is unknown' },
+                    ],
+                };
+
+                const error = await reject(body);
+
+                const shown = 'Validare esuata: dueDate < documentDate; series is unknown';
+                expect(error.message).toBe(`${thrownPrefix}: ${shown}`);
+                expect(error.statusCode).toBe(500);
+                expect(error.originalError).toMatchObject({ responseData: body });
+                expect(logged).toEqual([`${loggedPrefix}: ${shown}`]);
+            });
+
+            it.each([
+                ['no errors', { Message: 'Validare esuata' }, 'Validare esuata'],
+                [
+                    'errors already in Message',
+                    {
+                        Message: 'Erori de validare;Factura nu exista!',
+                        errors: [{ message: 'Factura nu exista!' }, { message: 'Alta eroare' }],
+                    },
+                    'Erori de validare;Factura nu exista!: Alta eroare',
+                ],
+                [
+                    'an error that is only part of another one in Message',
+                    {
+                        Message: 'Erori de validare;Cota TVA invalida la linia 10',
+                        errors: [
+                            { message: 'Cota TVA invalida la linia 10' },
+                            { message: 'Cota TVA invalida la linia 1' },
+                        ],
+                    },
+                    'Erori de validare;Cota TVA invalida la linia 10: Cota TVA invalida la linia 1',
+                ],
+                ['an empty errors list', { Message: 'Validare esuata', errors: [] }, 'Validare esuata'],
+                ['errors that is not a list', { Message: 'Validare esuata', errors: 'X1' }, 'Validare esuata'],
+                [
+                    'errors without a message',
+                    { Message: 'Validare esuata', errors: [null, { code: 'X1' }, 'dueDate'] },
+                    'Validare esuata: {"code":"X1"}; dueDate',
+                ],
+                ['no Message', { errors: [{ message: 'dueDate' }] }, '{"errors":[{"message":"dueDate"}]}'],
+                ['an empty Message', { Code: '500', Message: '' }, '{"Code":"500","Message":""}'],
+                ['text instead of JSON', '<h1>Bad Gateway</h1>', '<h1>Bad Gateway</h1>'],
+                ['nothing', '', 'Request failed with status code 500'],
+            ])('should handle a body with %s', async (_case, body, shown) => {
+                const error = await reject(body);
+
+                expect(error.message).toBe(`${thrownPrefix}: ${shown}`);
+            });
+        });
     });
 
     describe('successful response with an unexpected body', () => {

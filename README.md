@@ -512,6 +512,10 @@ For a failed HTTP request, `originalError` is a plain object without the request
 | `url` | Requested URL |
 | `responseData` | Response body, `undefined` if there was no response. For `downloadInvoicePdf` it is the decoded JSON or text, not a `Buffer` |
 
+When Keez rejects an invoice, the message of the error thrown by `createInvoice` and `validateInvoice` contains every
+reason Keez gives, e.g. `Failed to create invoice: Erori de validare;Articolul (item-id) nu exista!`. The error codes are in
+`originalError.responseData`.
+
 When Keez answers a read with a successful status but an unusable body, such as an invoice list without `data`, a
 `KeezApiError` is thrown with that status as `statusCode`. Its message, which is also passed to the logger, contains the
 start of the response body, which can include invoice or partner details. `originalError` is not set.
