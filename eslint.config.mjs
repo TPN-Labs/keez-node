@@ -55,4 +55,14 @@ export default tseslint.config(
             'operator-linebreak': 'off',
         },
     },
+
+    {
+        files: ['tests/**/*.ts'],
+        rules: {
+            '@typescript-eslint/no-unused-vars': [
+                'error',
+                { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_', ignoreRestSiblings: true },
+            ],
+        },
+    }
 );

@@ -41,14 +41,12 @@ describe('Additional Coverage Tests', () => {
         });
 
         it('should get invoice by external ID through KeezApi class', async () => {
-            nock(baseDomain)
-                .post('/idp/connect/token')
-                .reply(200, {
-                    access_token: 'test-token',
-                    expires_in: 3600,
-                    token_type: 'Bearer',
-                    scope: 'public-api',
-                });
+            nock(baseDomain).post('/idp/connect/token').reply(200, {
+                access_token: 'test-token',
+                expires_in: 3600,
+                token_type: 'Bearer',
+                scope: 'public-api',
+            });
 
             const mockInvoice = {
                 currencyCode: 'RON',
@@ -109,9 +107,7 @@ describe('Additional Coverage Tests', () => {
                 vatOnCollection: false,
             };
 
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`)
-                .reply(200, mockInvoice);
+            nock(baseDomain).get(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200, mockInvoice);
 
             const result = await keezApi.getInvoiceByExternalId('inv-123');
             expect(result.grossAmount).toBe(119);
@@ -390,14 +386,12 @@ describe('Additional Coverage Tests', () => {
     describe('Logger branch coverage', () => {
         it('should use debug log level when DEBUG env is set', async () => {
             // This test is more for completeness - the logger branch is based on LOG_LEVEL env
-            nock(baseDomain)
-                .post('/idp/connect/token')
-                .reply(200, {
-                    access_token: 'test-token',
-                    expires_in: 3600,
-                    token_type: 'Bearer',
-                    scope: 'public-api',
-                });
+            nock(baseDomain).post('/idp/connect/token').reply(200, {
+                access_token: 'test-token',
+                expires_in: 3600,
+                token_type: 'Bearer',
+                scope: 'public-api',
+            });
 
             const result = await apiGenerateToken({
                 baseDomain,

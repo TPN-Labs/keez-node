@@ -33,12 +33,11 @@ describe('Keez API Items', () => {
     /** Replies to a write and captures the JSON body that was actually sent. */
     function captureBody(method: 'post' | 'put' | 'patch', path: string, reply?: object) {
         const captured: { body?: unknown } = {};
-        nock(baseDomain)
-            [method](path, body => {
-                captured.body = body;
-                return true;
-            })
-            .reply(200, reply);
+        const scope = nock(baseDomain);
+        scope[method](path, body => {
+            captured.body = body;
+            return true;
+        }).reply(200, reply);
         return captured;
     }
 

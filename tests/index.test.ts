@@ -52,9 +52,7 @@ describe('apiGenerateToken', () => {
             scope: 'public-api',
         };
 
-        nock(STAGING_DOMAIN)
-            .post('/idp/connect/token')
-            .reply(200, mockResponse);
+        nock(STAGING_DOMAIN).post('/idp/connect/token').reply(200, mockResponse);
 
         const result = await apiGenerateToken({
             baseDomain: STAGING_DOMAIN,
@@ -73,15 +71,15 @@ describe('apiGenerateToken', () => {
     });
 
     test('should throw KeezAuthError on authentication failure', async () => {
-        nock(STAGING_DOMAIN)
-            .post('/idp/connect/token')
-            .reply(401, { error: 'invalid_client' });
+        nock(STAGING_DOMAIN).post('/idp/connect/token').reply(401, { error: 'invalid_client' });
 
-        await expect(apiGenerateToken({
-            baseDomain: STAGING_DOMAIN,
-            appId: 'test-app-id',
-            apiSecret: 'wrong-secret',
-        })).rejects.toThrow(KeezAuthError);
+        await expect(
+            apiGenerateToken({
+                baseDomain: STAGING_DOMAIN,
+                appId: 'test-app-id',
+                apiSecret: 'wrong-secret',
+            })
+        ).rejects.toThrow(KeezAuthError);
     });
 });
 
@@ -129,9 +127,7 @@ describe('apiGetAllInvoices', () => {
             ],
         };
 
-        nock(STAGING_DOMAIN)
-            .get('/api/v1.0/public-api/test-client-eid/invoices')
-            .reply(200, mockResponse);
+        nock(STAGING_DOMAIN).get('/api/v1.0/public-api/test-client-eid/invoices').reply(200, mockResponse);
 
         const result = await apiGetAllInvoices({
             baseDomain: STAGING_DOMAIN,
@@ -154,9 +150,7 @@ describe('apiGetAllInvoices', () => {
             data: [],
         };
 
-        nock(STAGING_DOMAIN)
-            .get('/api/v1.0/public-api/test-client-eid/invoices')
-            .reply(200, mockResponse);
+        nock(STAGING_DOMAIN).get('/api/v1.0/public-api/test-client-eid/invoices').reply(200, mockResponse);
 
         const result = await apiGetAllInvoices({
             baseDomain: STAGING_DOMAIN,
@@ -174,12 +168,14 @@ describe('apiGetAllInvoices', () => {
             .get('/api/v1.0/public-api/test-client-eid/invoices')
             .reply(500, { error: 'Internal Server Error' });
 
-        await expect(apiGetAllInvoices({
-            baseDomain: STAGING_DOMAIN,
-            appId: 'test-app-id',
-            appClientId: 'test-client-eid',
-            bearerToken: 'test-token',
-        })).rejects.toThrow(KeezApiError);
+        await expect(
+            apiGetAllInvoices({
+                baseDomain: STAGING_DOMAIN,
+                appId: 'test-app-id',
+                appClientId: 'test-client-eid',
+                bearerToken: 'test-token',
+            })
+        ).rejects.toThrow(KeezApiError);
     });
 });
 
@@ -274,13 +270,15 @@ describe('apiGetInvoiceByExternalId', () => {
             .get('/api/v1.0/public-api/test-client-eid/invoices/non-existent')
             .reply(404, { error: 'Invoice not found' });
 
-        await expect(apiGetInvoiceByExternalId({
-            baseDomain: STAGING_DOMAIN,
-            appId: 'test-app-id',
-            appClientId: 'test-client-eid',
-            bearerToken: 'test-token',
-            invoiceId: 'non-existent',
-        })).rejects.toThrow(KeezApiError);
+        await expect(
+            apiGetInvoiceByExternalId({
+                baseDomain: STAGING_DOMAIN,
+                appId: 'test-app-id',
+                appClientId: 'test-client-eid',
+                bearerToken: 'test-token',
+                invoiceId: 'non-existent',
+            })
+        ).rejects.toThrow(KeezApiError);
     });
 });
 
@@ -294,9 +292,7 @@ describe('apiCreateInvoice', () => {
             externalId: 'new-invoice-ext-id',
         };
 
-        nock(STAGING_DOMAIN)
-            .post('/api/v1.0/public-api/test-client-eid/invoices')
-            .reply(201, mockResponse);
+        nock(STAGING_DOMAIN).post('/api/v1.0/public-api/test-client-eid/invoices').reply(201, mockResponse);
 
         const result = await apiCreateInvoice({
             baseDomain: STAGING_DOMAIN,
@@ -383,7 +379,11 @@ describe('apiCreateInvoice', () => {
         };
 
         nock(STAGING_DOMAIN)
-            .post('/api/v1.0/public-api/test-client-eid/invoices', (body: { documentDate: number; invoiceDetails: { quantity: number }[] }) => body.documentDate === 20240115 && body.invoiceDetails[0].quantity === 5)
+            .post(
+                '/api/v1.0/public-api/test-client-eid/invoices',
+                (body: { documentDate: number; invoiceDetails: { quantity: number }[] }) =>
+                    body.documentDate === 20240115 && body.invoiceDetails[0].quantity === 5
+            )
             .reply(201, mockResponse);
 
         const result = await apiCreateInvoice({
@@ -428,36 +428,38 @@ describe('apiCreateInvoice', () => {
             .post('/api/v1.0/public-api/test-client-eid/invoices')
             .reply(400, { Message: 'Validation failed' });
 
-        await expect(apiCreateInvoice({
-            baseDomain: STAGING_DOMAIN,
-            appId: 'test-app-id',
-            appClientId: 'test-client-eid',
-            bearerToken: 'test-token',
-            invoice: {
-                series: 'PDI',
-                currencyCode: 'RON',
-                unitPrice: -100,
-                vatPercent: 19,
-                originalNetAmount: -100,
-                originalVatAmount: -19,
-                netAmount: -100,
-                vatAmount: -19,
-                grossAmount: -119,
-                paymentType: PaymentType.BANK_TRANSFER,
-                partner: {
-                    addressDetails: 'Test Address',
-                    cityName: 'Bucharest',
-                    countryCode: 'RO',
-                    countryName: 'Romania',
-                    countyCode: 'RO.B',
-                    countyName: 'Bucharest',
-                    identificationNumber: '',
-                    isLegalPerson: false,
-                    partnerName: '',
+        await expect(
+            apiCreateInvoice({
+                baseDomain: STAGING_DOMAIN,
+                appId: 'test-app-id',
+                appClientId: 'test-client-eid',
+                bearerToken: 'test-token',
+                invoice: {
+                    series: 'PDI',
+                    currencyCode: 'RON',
+                    unitPrice: -100,
+                    vatPercent: 19,
+                    originalNetAmount: -100,
+                    originalVatAmount: -19,
+                    netAmount: -100,
+                    vatAmount: -19,
+                    grossAmount: -119,
+                    paymentType: PaymentType.BANK_TRANSFER,
+                    partner: {
+                        addressDetails: 'Test Address',
+                        cityName: 'Bucharest',
+                        countryCode: 'RO',
+                        countryName: 'Romania',
+                        countyCode: 'RO.B',
+                        countyName: 'Bucharest',
+                        identificationNumber: '',
+                        isLegalPerson: false,
+                        partnerName: '',
+                    },
+                    itemId: '',
                 },
-                itemId: '',
-            },
-        })).rejects.toThrow(KeezApiError);
+            })
+        ).rejects.toThrow(KeezApiError);
     });
 });
 
@@ -467,9 +469,7 @@ describe('apiSendInvoice', () => {
     });
 
     test('should send invoice email successfully', async () => {
-        nock(STAGING_DOMAIN)
-            .post('/api/v1.0/public-api/invoices/delivery')
-            .reply(200);
+        nock(STAGING_DOMAIN).post('/api/v1.0/public-api/invoices/delivery').reply(200);
 
         const result = await apiSendInvoice({
             baseDomain: STAGING_DOMAIN,
@@ -487,13 +487,15 @@ describe('apiSendInvoice', () => {
             .post('/api/v1.0/public-api/invoices/delivery')
             .reply(500, { error: 'Email service unavailable' });
 
-        await expect(apiSendInvoice({
-            baseDomain: STAGING_DOMAIN,
-            appId: 'test-app-id',
-            bearerToken: 'test-token',
-            clientMail: 'test@example.com',
-            invoiceId: 'invoice-ext-1',
-        })).rejects.toThrow(KeezApiError);
+        await expect(
+            apiSendInvoice({
+                baseDomain: STAGING_DOMAIN,
+                appId: 'test-app-id',
+                bearerToken: 'test-token',
+                clientMail: 'test@example.com',
+                invoiceId: 'invoice-ext-1',
+            })
+        ).rejects.toThrow(KeezApiError);
     });
 });
 
@@ -503,9 +505,7 @@ describe('apiValidateInvoice', () => {
     });
 
     test('should validate invoice successfully', async () => {
-        nock(STAGING_DOMAIN)
-            .post('/api/v1.0/public-api/test-client-eid/invoices/valid')
-            .reply(200);
+        nock(STAGING_DOMAIN).post('/api/v1.0/public-api/test-client-eid/invoices/valid').reply(200);
 
         const result = await apiValidateInvoice({
             baseDomain: STAGING_DOMAIN,
@@ -523,13 +523,15 @@ describe('apiValidateInvoice', () => {
             .post('/api/v1.0/public-api/test-client-eid/invoices/valid')
             .reply(400, { Message: 'Invoice cannot be validated' });
 
-        await expect(apiValidateInvoice({
-            baseDomain: STAGING_DOMAIN,
-            appId: 'test-app-id',
-            appClientId: 'test-client-eid',
-            bearerToken: 'test-token',
-            invoiceId: 'invalid-invoice',
-        })).rejects.toThrow(KeezApiError);
+        await expect(
+            apiValidateInvoice({
+                baseDomain: STAGING_DOMAIN,
+                appId: 'test-app-id',
+                appClientId: 'test-client-eid',
+                bearerToken: 'test-token',
+                invoiceId: 'invalid-invoice',
+            })
+        ).rejects.toThrow(KeezApiError);
     });
 });
 
@@ -551,24 +553,20 @@ describe('KeezApi integration tests', () => {
 
     test('should auto-refresh token when expired', async () => {
         // Mock token generation
-        nock(STAGING_DOMAIN)
-            .post('/idp/connect/token')
-            .reply(200, {
-                access_token: 'fresh-token',
-                expires_in: 3600,
-                token_type: 'Bearer',
-                scope: 'public-api',
-            });
+        nock(STAGING_DOMAIN).post('/idp/connect/token').reply(200, {
+            access_token: 'fresh-token',
+            expires_in: 3600,
+            token_type: 'Bearer',
+            scope: 'public-api',
+        });
 
         // Mock get all invoices
-        nock(STAGING_DOMAIN)
-            .get('/api/v1.0/public-api/test-client-eid/invoices')
-            .reply(200, {
-                first: 0,
-                last: 0,
-                recordsCount: 0,
-                data: [],
-            });
+        nock(STAGING_DOMAIN).get('/api/v1.0/public-api/test-client-eid/invoices').reply(200, {
+            first: 0,
+            last: 0,
+            recordsCount: 0,
+            data: [],
+        });
 
         const result = await keezApi.getAllInvoices();
         expect(result.recordsCount).toBe(0);
@@ -576,14 +574,12 @@ describe('KeezApi integration tests', () => {
 
     test('should create and validate invoice flow', async () => {
         // Mock token generation
-        nock(STAGING_DOMAIN)
-            .post('/idp/connect/token')
-            .reply(200, {
-                access_token: 'test-token',
-                expires_in: 3600,
-                token_type: 'Bearer',
-                scope: 'public-api',
-            });
+        nock(STAGING_DOMAIN).post('/idp/connect/token').reply(200, {
+            access_token: 'test-token',
+            expires_in: 3600,
+            token_type: 'Bearer',
+            scope: 'public-api',
+        });
 
         // Mock create invoice
         nock(STAGING_DOMAIN)
@@ -618,9 +614,7 @@ describe('KeezApi integration tests', () => {
         expect(invoiceId).toBe('created-invoice-id');
 
         // Mock validate invoice (reuse token)
-        nock(STAGING_DOMAIN)
-            .post('/api/v1.0/public-api/test-client-eid/invoices/valid')
-            .reply(200);
+        nock(STAGING_DOMAIN).post('/api/v1.0/public-api/test-client-eid/invoices/valid').reply(200);
 
         const validateResult = await keezApi.validateInvoice('created-invoice-id');
         expect(validateResult).toBe('VALIDATED');

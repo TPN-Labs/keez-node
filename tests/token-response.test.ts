@@ -106,9 +106,9 @@ describe('token response', () => {
         const interceptor = axios.interceptors.response.use(undefined, () => undefined);
 
         try {
-            await expect(
-                apiGenerateToken({ baseDomain: DOMAIN, appId: 'app', apiSecret: 'secret' })
-            ).rejects.toThrow('Unexpected token response: access_token is missing or not a string (HTTP status unknown)');
+            await expect(apiGenerateToken({ baseDomain: DOMAIN, appId: 'app', apiSecret: 'secret' })).rejects.toThrow(
+                'Unexpected token response: access_token is missing or not a string (HTTP status unknown)'
+            );
         } finally {
             axios.interceptors.response.eject(interceptor);
         }

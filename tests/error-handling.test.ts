@@ -20,14 +20,12 @@ describe('Error Handling Tests', () => {
     });
 
     beforeEach(() => {
-        nock(baseDomain)
-            .post('/idp/connect/token')
-            .reply(200, {
-                access_token: 'test-token',
-                expires_in: 3600,
-                token_type: 'Bearer',
-                scope: 'public-api',
-            });
+        nock(baseDomain).post('/idp/connect/token').reply(200, {
+            access_token: 'test-token',
+            expires_in: 3600,
+            token_type: 'Bearer',
+            scope: 'public-api',
+        });
     });
 
     afterEach(() => {
@@ -226,9 +224,7 @@ describe('Error Handling Tests', () => {
             });
 
             it('should throw KeezApiError on unauthorized access', async () => {
-                nock(baseDomain)
-                    .get(`/api/v1.0/public-api/${clientEid}/items`)
-                    .reply(401, { error: 'Unauthorized' });
+                nock(baseDomain).get(`/api/v1.0/public-api/${clientEid}/items`).reply(401, { error: 'Unauthorized' });
 
                 await expect(keezApi.getAllItems()).rejects.toThrow(KeezApiError);
             });

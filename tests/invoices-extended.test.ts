@@ -18,14 +18,12 @@ describe('Keez API Invoices Extended', () => {
 
     beforeEach(() => {
         // Mock the auth token generation
-        nock(baseDomain)
-            .post('/idp/connect/token')
-            .reply(200, {
-                access_token: 'test-token',
-                expires_in: 3600,
-                token_type: 'Bearer',
-                scope: 'public-api',
-            });
+        nock(baseDomain).post('/idp/connect/token').reply(200, {
+            access_token: 'test-token',
+            expires_in: 3600,
+            token_type: 'Bearer',
+            scope: 'public-api',
+        });
     });
 
     afterEach(() => {
@@ -87,18 +85,14 @@ describe('Keez API Invoices Extended', () => {
 
     describe('sendInvoice with extended params', () => {
         it('should send invoice with simple email', async () => {
-            nock(baseDomain)
-                .post('/api/v1.0/public-api/invoices/delivery')
-                .reply(200);
+            nock(baseDomain).post('/api/v1.0/public-api/invoices/delivery').reply(200);
 
             const result = await keezApi.sendInvoice('test@example.com', 'inv-123');
             expect(result).toBe('SENT');
         });
 
         it('should send invoice with CC and BCC', async () => {
-            nock(baseDomain)
-                .post('/api/v1.0/public-api/invoices/delivery')
-                .reply(200);
+            nock(baseDomain).post('/api/v1.0/public-api/invoices/delivery').reply(200);
 
             const result = await keezApi.sendInvoice(
                 {
@@ -106,7 +100,7 @@ describe('Keez API Invoices Extended', () => {
                     cc: ['cc1@example.com', 'cc2@example.com'],
                     bcc: ['bcc@example.com'],
                 },
-                'inv-123',
+                'inv-123'
             );
             expect(result).toBe('SENT');
         });
@@ -114,50 +108,48 @@ describe('Keez API Invoices Extended', () => {
 
     describe('updateInvoice', () => {
         it('should update an existing invoice', async () => {
-            nock(baseDomain)
-                .put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`)
-                .reply(200);
+            nock(baseDomain).put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200);
 
-            await expect(keezApi.updateInvoice('inv-123', {
-                series: 'INV',
-                documentDate: 20230101,
-                dueDate: 20230115,
-                currencyCode: 'RON',
-                paymentType: PaymentType.BANK_TRANSFER,
-                partner: {
-                    isLegalPerson: false,
-                    partnerName: 'Updated Partner',
-                    identificationNumber: '123456',
-                    countryCode: 'RO',
-                    countryName: 'Romania',
-                    countyCode: 'B',
-                    countyName: 'Bucuresti',
-                    cityName: 'Bucuresti',
-                    addressDetails: 'Test Address',
-                },
-                items: [
-                    {
-                        itemExternalId: 'item-1',
-                        measureUnitId: 1,
-                        quantity: 2,
-                        unitPrice: 100,
-                        vatPercent: 19,
-                        originalNetAmount: 200,
-                        originalVatAmount: 38,
-                        netAmount: 200,
-                        vatAmount: 38,
-                        grossAmount: 238,
+            await expect(
+                keezApi.updateInvoice('inv-123', {
+                    series: 'INV',
+                    documentDate: 20230101,
+                    dueDate: 20230115,
+                    currencyCode: 'RON',
+                    paymentType: PaymentType.BANK_TRANSFER,
+                    partner: {
+                        isLegalPerson: false,
+                        partnerName: 'Updated Partner',
+                        identificationNumber: '123456',
+                        countryCode: 'RO',
+                        countryName: 'Romania',
+                        countyCode: 'B',
+                        countyName: 'Bucuresti',
+                        cityName: 'Bucuresti',
+                        addressDetails: 'Test Address',
                     },
-                ],
-            })).resolves.toBeUndefined();
+                    items: [
+                        {
+                            itemExternalId: 'item-1',
+                            measureUnitId: 1,
+                            quantity: 2,
+                            unitPrice: 100,
+                            vatPercent: 19,
+                            originalNetAmount: 200,
+                            originalVatAmount: 38,
+                            netAmount: 200,
+                            vatAmount: 38,
+                            grossAmount: 238,
+                        },
+                    ],
+                })
+            ).resolves.toBeUndefined();
         });
     });
 
     describe('deleteInvoice', () => {
         it('should delete an invoice', async () => {
-            nock(baseDomain)
-                .delete(`/api/v1.0/public-api/${clientEid}/invoices`)
-                .reply(200);
+            nock(baseDomain).delete(`/api/v1.0/public-api/${clientEid}/invoices`).reply(200);
 
             await expect(keezApi.deleteInvoice('inv-123')).resolves.toBeUndefined();
         });
@@ -176,9 +168,7 @@ describe('Keez API Invoices Extended', () => {
 
     describe('cancelInvoice', () => {
         it('should cancel an invoice', async () => {
-            nock(baseDomain)
-                .post(`/api/v1.0/public-api/${clientEid}/invoices/canceled`)
-                .reply(200);
+            nock(baseDomain).post(`/api/v1.0/public-api/${clientEid}/invoices/canceled`).reply(200);
 
             await expect(keezApi.cancelInvoice('inv-123')).resolves.toBeUndefined();
         });
@@ -188,9 +178,7 @@ describe('Keez API Invoices Extended', () => {
         it('should download invoice PDF', async () => {
             const pdfBuffer = Buffer.from('%PDF-1.7 content');
 
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/invoices/inv-123/pdf`)
-                .reply(200, pdfBuffer);
+            nock(baseDomain).get(`/api/v1.0/public-api/${clientEid}/invoices/inv-123/pdf`).reply(200, pdfBuffer);
 
             const result = await keezApi.downloadInvoicePdf('inv-123');
             expect(result).toBeInstanceOf(Buffer);
