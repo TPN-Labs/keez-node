@@ -1,4 +1,5 @@
 import { inspect } from 'util';
+import axios from 'axios';
 import nock from 'nock';
 import { KeezApi } from '@/keezApi';
 import { ItemCategory } from '@/config/itemCategory';
@@ -167,6 +168,29 @@ describe('Credentials in thrown errors', () => {
                 url: `${BASE_DOMAIN}${TOKEN_PATH}`,
             });
         });
+
+        it.each(['cause', 'original'])(
+            'should not expose the secret when an application interceptor wraps the error as `%s`',
+            async property => {
+                const interceptor = axios.interceptors.response.use(undefined, reason => {
+                    const wrapper = new Error('wrapped');
+                    Object.defineProperty(wrapper, property, { value: reason, enumerable: property !== 'cause' });
+                    throw wrapper;
+                });
+                try {
+                    nock(BASE_DOMAIN).post(TOKEN_PATH).reply(400, { error: 'invalid_client' });
+
+                    const error = await catchError(keezApi.getAllInvoices());
+
+                    expect(error).toBeInstanceOf(KeezAuthError);
+                    expect(error.message).toContain('wrapped');
+                    expectNoCredentials(error);
+                    expect(error.originalError).toMatchObject({ status: 400, method: 'POST' });
+                } finally {
+                    axios.interceptors.response.eject(interceptor);
+                }
+            }
+        );
     });
 
     describe.each(apiCalls)('%s', (_name, call) => {
@@ -214,6 +238,13 @@ describe('Credentials in thrown errors', () => {
 
             expect(error.originalError).toBe(original);
             expect(error.cause).toBe(original);
+        });
+
+        it('should accept an error that refers to itself', () => {
+            const original = new Error('circular');
+            Object.assign(original, { self: original });
+
+            expect(new KeezApiError('failed', undefined, original).originalError).toBe(original);
         });
 
         it('should not be set without an original error', () => {
