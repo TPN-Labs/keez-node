@@ -330,7 +330,7 @@ Filters match exactly and are combined with `AND`.
 Both contain every field Keez returns, including fields the types do not declare yet. Keez leaves out fields without a value, so many are optional.
 
 - The lines of a single invoice are in `items`, as in `InvoiceRequestV2`. Keez calls them `invoiceDetails`.
-- Plain amounts are in RON, except on EUR-only invoices. On other foreign currency invoices, `invoices.getById` also returns the `*Currency` amounts, on the invoice and on each line. `invoices.getAll` never returns them.
+- Plain amounts are in `currencyCode`. On invoices with a second currency (`referenceCurrencyCode`), `invoices.getById` also returns the `*Currency` amounts in that currency, on the invoice and on each line. `invoices.getAll` never returns them.
 - `isStorno` is only on list rows: `true` on storno invoices, `false` or missing on others.
 - To pass a fetched invoice to `invoices.update`, copy `paymentTypeId` to `paymentType`, `comments` to `notes` and each `itemDescription` to `description`.
 - Set `storno` again on every `invoices.update` call for a storno invoice. Keez does not return it, and an update without it removes the reference to the reversed invoice.
@@ -424,15 +424,15 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | `measureUnitId` | `number` | No | Measure unit ID |
 | `quantity` | `number` | No | Quantity |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
-| `referenceCurrencyCode` | `string` | No | Currency the invoice is priced in. Required for RON invoices priced in a foreign currency, and for EUR-only invoices, where it equals `currencyCode`. See [Foreign currency invoices](#foreign-currency-invoices) |
-| `exchangeRate` | `number` | No | Required for foreign currency invoices (`1` for EUR-only invoices), see [Foreign currency invoices](#foreign-currency-invoices) |
-| `unitPriceCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `originalNetAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `originalVatAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `netAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `vatAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `grossAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `exciseAmountCurrency` | `number` | No | Required for foreign currency invoices with excise |
+| `referenceCurrencyCode` | `string` | No | Currency of the `*Currency` amounts. Required for an invoice with two currencies, e.g. `'EUR'` for a RON invoice priced in EUR. Leave it out when all amounts are in `currencyCode`. See [Foreign currency invoices](#foreign-currency-invoices) |
+| `exchangeRate` | `number` | No | Rate between the two currencies. Required with a `referenceCurrencyCode`, otherwise left out, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `unitPriceCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `originalNetAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `originalVatAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `netAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `vatAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `grossAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `exciseAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode` and excise |
 
 ### InvoiceRequestV2 (multi-item, recommended)
 
@@ -449,8 +449,8 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | `storno` | `InvoiceStorno` | No | The invoice that this one reverses, see [Storno invoices](#storno-invoices) |
 | `supplierLocation` | `boolean` | No | Whether the place of supply is in Romania |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
-| `referenceCurrencyCode` | `string` | No | Currency the invoice is priced in. Required for RON invoices priced in a foreign currency, and for EUR-only invoices, where it equals `currencyCode`. See [Foreign currency invoices](#foreign-currency-invoices) |
-| `exchangeRate` | `number` | No | Required for foreign currency invoices (`1` for EUR-only invoices), see [Foreign currency invoices](#foreign-currency-invoices) |
+| `referenceCurrencyCode` | `string` | No | Currency of the `*Currency` amounts. Required for an invoice with two currencies, e.g. `'EUR'` for a RON invoice priced in EUR. Leave it out when all amounts are in `currencyCode`. See [Foreign currency invoices](#foreign-currency-invoices) |
+| `exchangeRate` | `number` | No | Rate between the two currencies. Required with a `referenceCurrencyCode`, otherwise left out, see [Foreign currency invoices](#foreign-currency-invoices) |
 | `originalNetAmountCurrency` | `number` | No | Defaults to the total of the lines |
 | `originalVatAmountCurrency` | `number` | No | Defaults to the total of the lines |
 | `netAmountCurrency` | `number` | No | Defaults to the total of the lines |
@@ -526,16 +526,16 @@ await keezApi.invoices.create({
 | `netAmount` | `number` | Yes | Net amount |
 | `vatAmount` | `number` | Yes | VAT amount |
 | `grossAmount` | `number` | Yes | Gross amount |
-| `unitPriceCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `originalNetAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `originalVatAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `netAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `vatAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `grossAmountCurrency` | `number` | No | Required for foreign currency invoices, see [Foreign currency invoices](#foreign-currency-invoices) |
-| `exciseAmountCurrency` | `number` | No | Required for foreign currency invoices with excise |
-| `discountNetValueCurrency` | `number` | No | Required for foreign currency invoices with a discount |
-| `discountGrossValueCurrency` | `number` | No | Required for foreign currency invoices with a discount |
-| `discountVatValueCurrency` | `number` | No | Required for foreign currency invoices with a discount |
+| `unitPriceCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `originalNetAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `originalVatAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `netAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `vatAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `grossAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode`, see [Foreign currency invoices](#foreign-currency-invoices) |
+| `exciseAmountCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode` and excise |
+| `discountNetValueCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode` and a discount |
+| `discountGrossValueCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode` and a discount |
+| `discountVatValueCurrency` | `number` | No | Required for invoices with a `referenceCurrencyCode` and a discount |
 | `exciseAmount` | `number` | No | Excise amount |
 | `discountType` | `'Percent' \| 'Value'` | No | Discount type |
 | `discountPercent` | `number` | No | Discount percentage |
@@ -751,32 +751,42 @@ console.log(`Created invoice with external ID: ${invoiceId}`);
 
 ### Foreign currency invoices
 
-Keez keeps two sets of amounts: the plain fields (`netAmount`, ...) in RON and the `*Currency` fields
-(`netAmountCurrency`, ...) in the foreign currency, linked by `exchangeRate`. Three setups are supported:
+The plain fields (`netAmount`, `grossAmount`, ...) are in `currencyCode`. They are the totals Keez bills and prints.
+The `*Currency` fields (`netAmountCurrency`, ...) hold the same amounts in a second currency, `referenceCurrencyCode`,
+linked by `exchangeRate`. Keez prints them on the lines. Three setups are supported:
 
-| Setup | `currencyCode` | `referenceCurrencyCode` | `exchangeRate` | `*Currency` amounts |
-|-------|----------------|-------------------------|----------------|---------------------|
-| EUR invoice with RON equivalents | `'EUR'` | -- | RON rate | Required |
-| RON invoice priced in EUR | `'RON'` | `'EUR'` | RON rate | Required |
-| EUR-only invoice, plain fields in EUR | `'EUR'` | `'EUR'` | `1` | Not sent |
+| Setup | `currencyCode` | `referenceCurrencyCode` | `exchangeRate` | Plain amounts | `*Currency` amounts |
+|-------|----------------|-------------------------|----------------|---------------|---------------------|
+| RON invoice priced in EUR | `'RON'` | `'EUR'` | RON per EUR | RON | EUR, required |
+| EUR invoice, EUR amounts only | `'EUR'` | -- | -- | EUR | Not sent |
+| EUR invoice with RON amounts | `'EUR'` | `'RON'` | RON per EUR | EUR | RON, required |
 
-Do not put EUR figures in the plain fields unless the invoice is EUR-only: with a RON rate, `netAmount: 100` means 100 RON.
+Checked on Keez staging, on the stored invoices and on their PDFs:
 
-A `KeezError` is thrown, and the invoice is not sent, when the exchange rate or a required amount is missing or is not
-a number. A line with a `discountType` needs all three `discount*Currency` amounts. `*Currency` amounts are rounded to
-2 decimals. On RON-only invoices the `*Currency` fields are never sent.
+- **Without a `referenceCurrencyCode`, Keez drops `exchangeRate` and the `*Currency` amounts** and bills the plain
+  amounts in `currencyCode`. An invoice with `currencyCode: 'EUR'`, `netAmount: 482` and `netAmountCurrency: 100` is
+  issued for 482 EUR, not 100 EUR. The library therefore throws a `KeezValidationError` when an invoice in a foreign
+  currency has an `exchangeRate` other than 1 or a `*Currency` amount, but no `referenceCurrencyCode`.
+- For a EUR invoice with EUR amounts only, Keez adds the RON totals itself, at the BNR rate of the document date.
+- Keez rejects an invoice in a foreign currency for a partner in Romania, and a RON invoice for a partner abroad.
+  For a Romanian partner, use a RON invoice priced in EUR.
+- On a RON invoice priced in EUR, Keez accepts `unitPrice` in RON or in EUR, and prints `unitPriceCurrency`.
 
-> **`unitPrice` on EUR invoices is not confirmed.** Keez's field descriptions and its EUR - RON example have `unitPrice`
-> in RON, as below, but its create and update examples send it in EUR (`100`). Check an invoice on staging first.
+A `KeezValidationError` is also thrown, and the invoice is not sent, when the exchange rate or a required amount of an
+invoice with two currencies is missing or is not a number. A line with a `discountType` needs all three
+`discount*Currency` amounts. `*Currency` amounts are rounded to 2 decimals. On invoices with one currency the
+`*Currency` fields are never sent.
 
 ```ts
 import { PaymentType } from 'keez-invoicing';
 
+// A RON invoice priced in EUR, for a partner in Romania: 100 EUR + 21% VAT at 4.82 RON per EUR
 await keezApi.invoices.create({
     series: 'INV',
     documentDate: 20260328,
     dueDate: 20260328,
-    currencyCode: 'EUR',
+    currencyCode: 'RON',
+    referenceCurrencyCode: 'EUR',
     exchangeRate: 4.82,
     paymentType: PaymentType.BANK_TRANSFER,
     partner,
@@ -787,17 +797,41 @@ await keezApi.invoices.create({
             quantity: 1,
             unitPrice: 482,
             unitPriceCurrency: 100,
-            vatPercent: 0,
+            vatPercent: 21,
             originalNetAmount: 482,
             originalNetAmountCurrency: 100,
-            originalVatAmount: 0,
-            originalVatAmountCurrency: 0,
+            originalVatAmount: 101.22,
+            originalVatAmountCurrency: 21,
             netAmount: 482,
             netAmountCurrency: 100,
-            vatAmount: 0,
-            vatAmountCurrency: 0,
-            grossAmount: 482,
-            grossAmountCurrency: 100,
+            vatAmount: 101.22,
+            vatAmountCurrency: 21,
+            grossAmount: 583.22,
+            grossAmountCurrency: 121,
+        },
+    ],
+});
+
+// A EUR invoice for a partner abroad: all amounts in EUR, no rate
+await keezApi.invoices.create({
+    series: 'INV',
+    documentDate: 20260328,
+    dueDate: 20260328,
+    currencyCode: 'EUR',
+    paymentType: PaymentType.BANK_TRANSFER,
+    partner: foreignPartner,
+    items: [
+        {
+            itemExternalId: 'KEEZ_ITEM_ID',
+            measureUnitId: 1,
+            quantity: 1,
+            unitPrice: 100,
+            vatPercent: 21,
+            originalNetAmount: 100,
+            originalVatAmount: 21,
+            netAmount: 100,
+            vatAmount: 21,
+            grossAmount: 121,
         },
     ],
 });
@@ -805,11 +839,11 @@ await keezApi.invoices.create({
 
 #### Upgrading from 1.4.1 or earlier
 
-- Foreign currency invoices without an exchange rate or the `*Currency` amounts now throw a `KeezError`. TypeScript does
-  not report this, because the new fields are optional.
-- A RON invoice with an `exchangeRate` and a `unitPriceCurrency` now needs `referenceCurrencyCode`.
-- Review foreign currency invoices created with the v1 format: the plain amounts were also sent as the `*Currency`
-  amounts, without an exchange rate, so a 100 EUR invoice could be issued as 482 EUR.
+- An invoice in a foreign currency with an `exchangeRate` or `*Currency` amounts now needs a `referenceCurrencyCode`,
+  and throws a `KeezValidationError` without one. TypeScript does not report this, because the fields are optional.
+- A RON invoice with an `exchangeRate` and a `unitPriceCurrency` now needs `referenceCurrencyCode` as well.
+- Review the foreign currency invoices you created without a `referenceCurrencyCode`, with any version: Keez billed
+  their plain amounts in `currencyCode`. If those were RON figures, a 100 EUR invoice was issued as 482 EUR.
 
 ### Creating an invoice (v1 -- single item, legacy)
 
@@ -884,11 +918,10 @@ for await (const invoice of keezApi.invoices.iterate({
 const invoice = await keezApi.invoices.getById('invoice-external-id');
 console.log(`Invoice: ${invoice.series}-${invoice.number}`);
 console.log(`Status: ${invoice.status}`);
-// Plain amounts are in RON, except on EUR-only invoices (rate 1).
-console.log(`Amount: ${invoice.grossAmount} ${invoice.exchangeRate === 1 ? invoice.currencyCode : 'RON'}`);
+// Plain amounts are in `currencyCode`; `*Currency` amounts, when present, in `referenceCurrencyCode`.
+console.log(`Amount: ${invoice.grossAmount} ${invoice.currencyCode}`);
 if (invoice.grossAmountCurrency !== undefined) {
-    const foreignCurrency = invoice.currencyCode === 'RON' ? invoice.referenceCurrencyCode : invoice.currencyCode;
-    console.log(`Foreign currency amount: ${invoice.grossAmountCurrency} ${foreignCurrency}`);
+    console.log(`Amount in the reference currency: ${invoice.grossAmountCurrency} ${invoice.referenceCurrencyCode}`);
 }
 ```
 

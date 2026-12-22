@@ -30,12 +30,18 @@ type LineSource = Pick<
     | (typeof REQUIRED_AMOUNTS)[number]
 >;
 
-type CurrencyHeader = Pick<InvoiceRequestV2, 'currencyCode' | 'referenceCurrencyCode' | 'exchangeRate'>;
+type CurrencyHeader = Pick<InvoiceRequestV2, 'currencyCode' | 'referenceCurrencyCode' | 'exchangeRate'> & HeaderAmounts;
+
+/** Every field of a line that only means something next to a `referenceCurrencyCode`. */
+const LINE_CURRENCY_FIELDS = [
+    'unitPriceCurrency',
+    ...HEADER_AMOUNTS,
+    ...DISCOUNT_AMOUNTS.map(field => `${field}Currency` as const),
+] as const;
 
 const CURRENCY_SETUPS =
-    ' Plain amounts (netAmount, ...) must be in RON and *Currency amounts in the foreign currency. ' +
-    'If all amounts are in one foreign currency, set referenceCurrencyCode to the same code as ' +
-    'currencyCode and exchangeRate to 1';
+    ' Plain amounts (netAmount, ...) are in currencyCode and *Currency amounts in referenceCurrencyCode. ' +
+    'If all amounts are in one currency, leave out referenceCurrencyCode, exchangeRate and the *Currency amounts';
 
 function throwProblems(problems: string[]): void {
     if (problems.length) {
@@ -98,14 +104,19 @@ function counterpart(
 }
 
 /**
- * Whether the invoice carries a second set of amounts, in the foreign currency, next to the main one.
- * Keez documents three foreign setups: EUR with RON equivalents, RON computed from EUR
- * (`referenceCurrencyCode: 'EUR'`), and EUR only (both codes EUR, rate 1), which has a single set.
+ * Whether the invoice carries a second set of amounts, the `*Currency` ones, next to the plain one.
+ * The plain amounts are in `currencyCode` and the `*Currency` amounts in `referenceCurrencyCode`, as Keez staging
+ * stores and prints them. That gives a RON invoice priced in EUR (`referenceCurrencyCode: 'EUR'`), a EUR invoice
+ * with RON amounts (`referenceCurrencyCode: 'RON'`), and a EUR invoice with EUR amounts only, which has a single set.
  */
 function hasCurrencyAmounts(invoice: CurrencyHeader, lines: LineSource[]): boolean {
     const { currencyCode, referenceCurrencyCode } = invoice;
     if (!isForeign(currencyCode) && !isForeign(referenceCurrencyCode)) {
         rejectUnnamedCurrency(invoice, lines);
+        return false;
+    }
+    if (!referenceCurrencyCode) {
+        rejectDroppedCurrencyFields(invoice, lines);
         return false;
     }
 
@@ -131,6 +142,34 @@ function rejectUnnamedCurrency(invoice: CurrencyHeader, lines: LineSource[]): vo
         throwProblems([
             'referenceCurrencyCode is required when a RON invoice has an exchangeRate and ' +
                 "*Currency amounts. Set it to the currency of those amounts, e.g. 'EUR'",
+        ]);
+    }
+}
+
+/** Whether a value is set to something Keez would have to keep: 0 and blanks say nothing. */
+function isMeaningful(value: unknown): boolean {
+    return value != null && String(value).trim() !== '' && Number(value) !== 0;
+}
+
+/**
+ * Without a reference currency, Keez sets it to `currencyCode` and the rate to 1, and drops the `*Currency`
+ * amounts, as observed on staging. The plain amounts are then billed in `currencyCode`: 482 RON sent next to
+ * 100 EUR became an invoice of 482 EUR. So a rate or a second set of amounts cannot be sent without one.
+ */
+function rejectDroppedCurrencyFields(invoice: CurrencyHeader, lines: LineSource[]): void {
+    const code = invoice.currencyCode;
+    const hasRate = isMeaningful(invoice.exchangeRate) && Number(invoice.exchangeRate) !== 1;
+    const hasAmounts =
+        HEADER_AMOUNTS.some(field => isMeaningful(invoice[field])) ||
+        DISCOUNT_AMOUNTS.some(field => isMeaningful(invoice[`${field}Currency`])) ||
+        lines.some(line => LINE_CURRENCY_FIELDS.some(field => isMeaningful(line[field])));
+    if (hasRate || hasAmounts) {
+        throwProblems([
+            `referenceCurrencyCode is required when an invoice in ${code} has an exchangeRate or *Currency amounts: ` +
+                `without it Keez drops them and bills the plain amounts (netAmount, ...) in ${code}. ` +
+                `For amounts in ${code} only, leave out exchangeRate and the *Currency amounts. For two sets of ` +
+                'amounts, set referenceCurrencyCode: the plain amounts are in currencyCode and the *Currency ' +
+                'amounts in referenceCurrencyCode',
         ]);
     }
 }

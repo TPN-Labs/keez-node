@@ -11,8 +11,8 @@ export interface InvoiceLineItem {
     readonly unitPriceCurrency?: number;
     readonly vatPercent: number;
     /**
-     * This and the other plain amounts are in RON, also when `currencyCode` is 'EUR'. The foreign currency amounts go
-     * in the `*Currency` fields. Only invoices with a single foreign currency (rate 1) have plain amounts in it.
+     * This and the other plain amounts are in `currencyCode`, and are the totals Keez bills. The `*Currency` fields
+     * hold the same amounts in `referenceCurrencyCode`, and are only sent when the invoice has one.
      */
     readonly originalNetAmount: number;
     readonly originalVatAmount: number;
@@ -63,11 +63,12 @@ export interface InvoiceRequestV2 {
     /** Whether the place of supply is in Romania. An update without it clears it. */
     readonly supplierLocation?: boolean;
     /**
-     * Currency the invoice is priced in: 'EUR' for an invoice issued in RON but priced in EUR. For an invoice with
-     * EUR amounts only, set both this and `currencyCode` to 'EUR'.
+     * Currency of the `*Currency` amounts: 'EUR' for an invoice issued in RON but priced in EUR. Leave it out when
+     * all amounts are in `currencyCode`. Keez then drops any `exchangeRate` and `*Currency` amounts, so sending them
+     * without it throws.
      */
     readonly referenceCurrencyCode?: string;
-    /** Exchange rate to RON, or 1 for an invoice with EUR amounts only. Required on foreign currency invoices. */
+    /** Rate between `currencyCode` and `referenceCurrencyCode`. Required when the two differ, otherwise left out. */
     readonly exchangeRate?: number;
     /** Defaults to the total of the lines. */
     readonly originalNetAmountCurrency?: number;
