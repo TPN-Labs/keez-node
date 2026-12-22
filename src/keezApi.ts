@@ -49,6 +49,9 @@ import { KeezApiError, KeezError } from './errors/KeezError';
 
 const UNAUTHORIZED_STATUS = 401;
 
+/** Properties of `KeezApi` that hold the API secret or a token. */
+const SECRET_PROPERTIES = ['apiSecret', 'authResponse', 'authToken', 'refreshPromise'];
+
 interface CommonParams {
     readonly baseDomain: string;
     readonly appId: string;
@@ -91,6 +94,8 @@ export class KeezApi {
             retryMaxDelayMs: params.retryMaxDelayMs,
             retryNonIdempotentRequests: params.retryNonIdempotentRequests,
         });
+        // Keeps the secrets out of the output when a client is logged or serialized
+        for (const property of SECRET_PROPERTIES) Object.defineProperty(this, property, { enumerable: false });
         this.invoices = new InvoiceClient(this);
         this.items = new ItemClient(this);
         this.nomenclature = new NomenclatureClient(this);
@@ -120,7 +125,11 @@ export class KeezApi {
         }
     }
 
-    /** @internal */
+    /**
+     * Not in the published typings, so a subclass can reuse the name without a warning. Call this
+     * method and `getCommonParams` through the prototype, which a subclass does not override.
+     * @internal
+     */
     private async ensureValidToken(): Promise<string> {
         const expiresAt = this.authResponse?.expires_at ?? NaN;
         // An expiry that is not a finite number counts as expired, otherwise the token would never be refreshed
@@ -179,7 +188,7 @@ export class KeezApi {
     private async waitForToken(signal?: AbortSignal): Promise<string> {
         try {
             if (signal?.aborted) throw new CanceledError();
-            return await rejectOnAbort(this.ensureValidToken(), signal);
+            return await rejectOnAbort(KeezApi.prototype.ensureValidToken.call(this), signal);
         } catch (error) {
             if (!(error instanceof CanceledError)) throw error;
             throw new KeezApiError('Request canceled', undefined, error, { operation: 'auth.token' });
@@ -195,7 +204,7 @@ export class KeezApi {
         call: (commonParams: CommonParams) => Promise<T>,
         options?: KeezRequestOptions
     ): Promise<T> {
-        const commonParams = await this.getCommonParams(options?.signal);
+        const commonParams = await KeezApi.prototype.getCommonParams.call(this, options?.signal);
         try {
             return await call(commonParams);
         } catch (error) {
