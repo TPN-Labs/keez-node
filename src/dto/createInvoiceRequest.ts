@@ -89,7 +89,9 @@ export interface InvoiceRequest {
     referenceCurrencyCode?: string;
     /** Exchange rate to RON, or 1 for an invoice with EUR amounts only. Required on foreign currency invoices. */
     exchangeRate?: number;
+    /** YYYYMMDD. Defaults to today's date in Romania, whatever the time zone of the host. */
     documentDate?: number;
+    /** YYYYMMDD. Defaults to today's date in Romania, or to `documentDate` if that is later. */
     dueDate?: number;
     itemId: string;
     measureUnitId?: number;
