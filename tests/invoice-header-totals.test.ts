@@ -3,16 +3,10 @@ import { apiCreateInvoice } from '../src/api/invoices/create';
 import { apiUpdateInvoice } from '../src/api/invoices/update';
 import { InvoiceLineItem, InvoiceRequestV2 } from '../src/dto/invoices';
 import { PaymentType } from '../src/config/paymentType';
+import { startTestCall } from './support/startTestCall';
 
 const STAGING_DOMAIN = 'https://staging.keez.ro';
 const INVOICES_PATH = '/api/v1.0/public-api/test-client-eid/invoices';
-
-const params = {
-    baseDomain: STAGING_DOMAIN,
-    appId: 'test-app-id',
-    appClientId: 'test-client-eid',
-    bearerToken: 'test-token',
-};
 
 function line(overrides: Partial<InvoiceLineItem> = {}): InvoiceLineItem {
     return {
@@ -63,7 +57,7 @@ async function sendCreate(request: InvoiceRequestV2): Promise<Body> {
             return true;
         })
         .reply(201, { externalId: 'inv-123' });
-    await apiCreateInvoice({ ...params, invoice: request });
+    await apiCreateInvoice(startTestCall(), request);
     return sent;
 }
 
@@ -75,7 +69,7 @@ async function sendUpdate(request: InvoiceRequestV2): Promise<Body> {
             return true;
         })
         .reply(200);
-    await apiUpdateInvoice({ ...params, invoiceId: 'inv-123', invoice: request });
+    await apiUpdateInvoice(startTestCall(), 'inv-123', request);
     return sent;
 }
 

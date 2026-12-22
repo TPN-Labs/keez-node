@@ -7,7 +7,7 @@ import { ItemCategory } from '@/config/itemCategory';
 import { MeasureUnit } from '@/config/measureUnit';
 import { PaymentType } from '@/config/paymentType';
 import { KeezApiError, KeezAuthError, KeezError } from '@/errors/KeezError';
-import { KeezLogger } from '@/helpers/keezLogger';
+import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 
 const BASE_DOMAIN = 'https://staging.keez.ro';
 const TOKEN_PATH = '/idp/connect/token';
@@ -181,9 +181,15 @@ describe('Credentials in thrown errors', () => {
                 try {
                     nock(BASE_DOMAIN).post(TOKEN_PATH).reply(400, { error: 'invalid_client' });
 
-                    // Without `httpClient` the request goes through the global axios instance
+                    // The global axios instance is the one the interceptor was added to
                     const error = await catchError(
-                        apiGenerateToken({ baseDomain: BASE_DOMAIN, appId: 'test-app-id', apiSecret: SECRET })
+                        apiGenerateToken({
+                            baseDomain: BASE_DOMAIN,
+                            appId: 'test-app-id',
+                            apiSecret: SECRET,
+                            httpClient: axios,
+                            logger: noopLogger,
+                        })
                     );
 
                     expect(error).toBeInstanceOf(KeezAuthError);

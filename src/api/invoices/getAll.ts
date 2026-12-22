@@ -1,65 +1,28 @@
-import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { AllInvoicesResponse } from '@/dto/allInvoicesResponse';
 import { InvoiceFilterParams } from '@/dto/invoices';
-import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { toApiError } from '@/helpers/apiError';
-import { toUnexpectedResponseError } from '@/helpers/errorMessage';
 import { buildListQuery } from '@/helpers/buildListQuery';
-import { encodeClientEid } from '@/helpers/encodePathId';
+import { SendRequest } from '@/http/keezTransport';
 
-interface GetAllInvoicesParams {
-    readonly baseDomain: string;
-    readonly appId: string;
-    readonly appClientId: string;
-    readonly bearerToken: string;
-    readonly filterParams?: InvoiceFilterParams;
-    readonly httpClient?: AxiosInstance;
-    readonly signal?: AbortSignal;
-    readonly logger?: KeezLogger;
-}
-
-export async function apiGetAllInvoices(params: GetAllInvoicesParams): Promise<AllInvoicesResponse> {
-    const log = params.logger ?? noopLogger;
-    const client = params.httpClient ?? axios;
-    let url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/invoices`;
-
-    const { filterParams } = params;
-    if (filterParams) {
-        url += buildListQuery(filterParams, [
-            { option: 'status', target: 'status', value: filterParams.status },
-            { option: 'fromDate', target: 'documentDate[gte]', value: filterParams.fromDate },
-            { option: 'toDate', target: 'documentDate[lte]', value: filterParams.toDate },
-            { option: 'series', target: 'series', value: filterParams.series },
-            { option: 'partnerName', target: 'partnerName[like]', value: filterParams.partnerName },
-        ]);
-    }
-
-    let response: AxiosResponse<AllInvoicesResponse>;
-    try {
-        response = await client.get<AllInvoicesResponse>(url, {
-            headers: {
-                Authorization: `Bearer ${params.bearerToken}`,
-            },
-            signal: params.signal,
-        });
-    } catch (error) {
-        throw toApiError(error, {
-            operation: 'invoices.getAll',
-            failure: 'Failed to get all invoices',
-            logPrefix: 'Error getting all invoices',
-            log,
-        });
-    }
-
-    if (!Array.isArray(response.data?.data)) {
-        throw toUnexpectedResponseError(
-            'invoices.getAll',
-            'Failed to get all invoices',
-            'an invoice list without data',
-            response,
-            log
-        );
-    }
+export async function apiGetAllInvoices(
+    send: SendRequest,
+    filterParams?: InvoiceFilterParams
+): Promise<AllInvoicesResponse> {
+    const filters = filterParams ?? {};
+    const { data } = await send<AllInvoicesResponse>({
+        method: 'get',
+        path: ['invoices'],
+        query: buildListQuery(filters, [
+            { option: 'status', target: 'status', value: filters.status },
+            { option: 'fromDate', target: 'documentDate[gte]', value: filters.fromDate },
+            { option: 'toDate', target: 'documentDate[lte]', value: filters.toDate },
+            { option: 'series', target: 'series', value: filters.series },
+            { option: 'partnerName', target: 'partnerName[like]', value: filters.partnerName },
+        ]),
+        operation: 'invoices.getAll',
+        failure: 'Failed to get all invoices',
+        logPrefix: 'Error getting all invoices',
+        findProblem: response => (Array.isArray(response.data?.data) ? undefined : 'an invoice list without data'),
+    });
     // Passed on as Keez sent it, so fields missing from the types still reach the caller.
-    return response.data;
+    return data;
 }

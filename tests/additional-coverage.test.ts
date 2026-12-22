@@ -1,24 +1,29 @@
 import nock from 'nock';
-import axios, { AxiosError, AxiosInstance } from 'axios';
+import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
 import { KeezApi } from '@/keezApi';
 import { apiGenerateToken } from '@/api/authorise';
 import { apiCancelInvoice } from '@/api/invoices/cancel';
 import { apiDeleteInvoice } from '@/api/invoices/delete';
 import { apiDownloadInvoicePdf } from '@/api/invoices/downloadPdf';
+import { apiCreateInvoice } from '@/api/invoices/create';
 import { apiUpdateInvoice } from '@/api/invoices/update';
 import { apiSubmitEfactura } from '@/api/invoices/submitEfactura';
 import { apiValidateInvoice } from '@/api/invoices/validate';
 import { apiGetInvoiceByExternalId } from '@/api/invoices/view';
 import { apiGetAllInvoices } from '@/api/invoices/getAll';
 import { apiSendInvoice } from '@/api/invoices/sendMail';
-import { apiCreateItem } from '@/api/items/create';
+import { apiCreateItem, apiCreateItemWithId } from '@/api/items/create';
 import { apiGetAllItems } from '@/api/items/getAll';
 import { apiGetItemById } from '@/api/items/getById';
 import { apiUpdateItem } from '@/api/items/update';
 import { apiPatchItem } from '@/api/items/patch';
+import { ItemCategory } from '@/config/itemCategory';
 import { PaymentType } from '@/config/paymentType';
 import { MeasureUnit } from '@/config/measureUnit';
 import { KeezAuthError, KeezApiError } from '@/errors/KeezError';
+import { noopLogger } from '@/helpers/keezLogger';
+import { SendRequest } from '@/http/keezTransport';
+import { startTestCall } from './support/startTestCall';
 
 const baseDomain = 'https://staging.keez.ro';
 const clientEid = 'test-client-eid';
@@ -41,14 +46,12 @@ describe('Additional Coverage Tests', () => {
         });
 
         it('should get invoice by external ID through KeezApi class', async () => {
-            nock(baseDomain)
-                .post('/idp/connect/token')
-                .reply(200, {
-                    access_token: 'test-token',
-                    expires_in: 3600,
-                    token_type: 'Bearer',
-                    scope: 'public-api',
-                });
+            nock(baseDomain).post('/idp/connect/token').reply(200, {
+                access_token: 'test-token',
+                expires_in: 3600,
+                token_type: 'Bearer',
+                scope: 'public-api',
+            });
 
             const mockInvoice = {
                 currencyCode: 'RON',
@@ -109,9 +112,7 @@ describe('Additional Coverage Tests', () => {
                 vatOnCollection: false,
             };
 
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`)
-                .reply(200, mockInvoice);
+            nock(baseDomain).get(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200, mockInvoice);
 
             const result = await keezApi.getInvoiceByExternalId('inv-123');
             expect(result.grossAmount).toBe(119);
@@ -123,286 +124,111 @@ describe('Additional Coverage Tests', () => {
         // nock v14's replyWithError leaks HTTPINCOMINGMESSAGE handles that keep
         // Jest from exiting, so network errors are simulated with a rejecting
         // client instead of a mocked socket error.
-        function networkError(message: string): AxiosError {
-            return new AxiosError(message, AxiosError.ERR_NETWORK);
-        }
+        const failingRequest = () => Promise.reject(new AxiosError('Socket hang up', AxiosError.ERR_NETWORK));
+        const failingHttpClient = { request: failingRequest } as unknown as AxiosInstance;
 
-        function failingHttpClient(message: string): AxiosInstance {
-            const reject = () => Promise.reject(networkError(message));
-            return {
-                get: reject,
-                post: reject,
-                put: reject,
-                patch: reject,
-                delete: reject,
-            } as unknown as AxiosInstance;
-        }
-
-        afterEach(() => {
-            jest.restoreAllMocks();
-        });
+        const item = {
+            name: 'Test Item',
+            code: 'TI001',
+            measureUnitId: MeasureUnit.PIECE,
+            currencyCode: 'RON',
+            categoryExternalId: 'MISCSRV' as ItemCategory,
+            isActive: true,
+        };
+        const invoice = {
+            series: 'INV',
+            documentDate: 20230101,
+            dueDate: 20230115,
+            currencyCode: 'RON',
+            paymentType: PaymentType.BANK_TRANSFER,
+            partner: { externalId: 'partner-1' },
+            items: [
+                {
+                    itemExternalId: 'item-1',
+                    measureUnitId: 1,
+                    quantity: 1,
+                    unitPrice: 100,
+                    vatPercent: 19,
+                    originalNetAmount: 100,
+                    originalVatAmount: 19,
+                    netAmount: 100,
+                    vatAmount: 19,
+                    grossAmount: 119,
+                },
+            ],
+        };
 
         it('should handle network error in apiGenerateToken', async () => {
-            jest.spyOn(axios, 'post').mockRejectedValueOnce(networkError('Network Error'));
+            const call = apiGenerateToken({
+                baseDomain,
+                appId: 'test-app-id',
+                apiSecret: 'test-secret',
+                httpClient: failingHttpClient,
+                logger: noopLogger,
+            });
 
-            await expect(
-                apiGenerateToken({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    apiSecret: 'test-secret',
-                })
-            ).rejects.toThrow(KeezAuthError);
+            await expect(call).rejects.toThrow(KeezAuthError);
         });
 
-        it('should handle network error in apiCancelInvoice', async () => {
-            await expect(
-                apiCancelInvoice({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    invoiceId: 'inv-123',
-                    httpClient: failingHttpClient('Connection refused'),
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
+        it.each<[string, string, (send: SendRequest) => Promise<unknown>]>([
+            ['apiCancelInvoice', 'Failed to cancel invoice', send => apiCancelInvoice(send, 'inv-123')],
+            ['apiDeleteInvoice', 'Failed to delete invoice', send => apiDeleteInvoice(send, 'inv-123')],
+            ['apiDownloadInvoicePdf', 'Failed to download invoice PDF', send => apiDownloadInvoicePdf(send, 'inv-123')],
+            ['apiCreateInvoice', 'Failed to create invoice', send => apiCreateInvoice(send, invoice)],
+            ['apiUpdateInvoice', 'Failed to update invoice', send => apiUpdateInvoice(send, 'inv-123', invoice)],
+            ['apiSubmitEfactura', 'Failed to submit invoice to eFactura', send => apiSubmitEfactura(send, 'inv-123')],
+            ['apiValidateInvoice', 'Failed to validate invoice', send => apiValidateInvoice(send, 'inv-123')],
+            [
+                'apiGetInvoiceByExternalId',
+                'Failed to get invoice details',
+                send => apiGetInvoiceByExternalId(send, 'i'),
+            ],
+            ['apiGetAllInvoices', 'Failed to get all invoices', send => apiGetAllInvoices(send)],
+            [
+                'apiSendInvoice',
+                'Failed to send invoice email',
+                send => apiSendInvoice(send, 'a@example.com', 'inv-123'),
+            ],
+            ['apiCreateItem', 'Failed to create item', send => apiCreateItem(send, item)],
+            ['apiCreateItemWithId', 'Failed to create item', send => apiCreateItemWithId(send, 'item-123', item)],
+            ['apiGetAllItems', 'Failed to get all items', send => apiGetAllItems(send)],
+            ['apiGetItemById', 'Failed to get item by ID', send => apiGetItemById(send, 'item-123')],
+            ['apiUpdateItem', 'Failed to update item', send => apiUpdateItem(send, 'item-123', item)],
+        ])('should handle network error in %s', async (_name, failure, call) => {
+            const error = await call(startTestCall({ httpClient: failingHttpClient })).catch((e: unknown) => e);
 
-        it('should handle network error in apiDeleteInvoice', async () => {
-            await expect(
-                apiDeleteInvoice({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    invoiceId: 'inv-123',
-                    httpClient: failingHttpClient('Connection timeout'),
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
-
-        it('should handle network error in apiDownloadInvoicePdf', async () => {
-            await expect(
-                apiDownloadInvoicePdf({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    invoiceId: 'inv-123',
-                    httpClient: failingHttpClient('DNS resolution failed'),
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
-
-        it('should handle network error in apiUpdateInvoice', async () => {
-            await expect(
-                apiUpdateInvoice({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    invoiceId: 'inv-123',
-                    httpClient: failingHttpClient('Socket hang up'),
-                    invoice: {
-                        series: 'INV',
-                        documentDate: 20230101,
-                        dueDate: 20230115,
-                        currencyCode: 'RON',
-                        paymentType: PaymentType.BANK_TRANSFER,
-                        partner: {
-                            isLegalPerson: false,
-                            partnerName: 'Test Partner',
-                            identificationNumber: '123456',
-                            countryCode: 'RO',
-                            countryName: 'Romania',
-                            countyCode: 'RO-B',
-                            countyName: 'Bucuresti',
-                            cityName: 'Bucuresti',
-                            addressDetails: 'Test Address',
-                        },
-                        items: [
-                            {
-                                itemExternalId: 'item-1',
-                                measureUnitId: 1,
-                                quantity: 1,
-                                unitPrice: 100,
-                                vatPercent: 19,
-                                originalNetAmount: 100,
-                                originalVatAmount: 19,
-                                netAmount: 100,
-                                vatAmount: 19,
-                                grossAmount: 119,
-                            },
-                        ],
-                    },
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
-
-        it('should handle network error in apiSubmitEfactura', async () => {
-            await expect(
-                apiSubmitEfactura({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    invoiceId: 'inv-123',
-                    httpClient: failingHttpClient('ECONNRESET'),
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
-
-        it('should handle network error in apiValidateInvoice', async () => {
-            await expect(
-                apiValidateInvoice({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    invoiceId: 'inv-123',
-                    httpClient: failingHttpClient('ETIMEDOUT'),
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
-
-        it('should handle network error in apiGetInvoiceByExternalId', async () => {
-            await expect(
-                apiGetInvoiceByExternalId({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    invoiceId: 'inv-123',
-                    httpClient: failingHttpClient('ENOTFOUND'),
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
-
-        it('should handle network error in apiGetAllInvoices', async () => {
-            await expect(
-                apiGetAllInvoices({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    httpClient: failingHttpClient('EHOSTUNREACH'),
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
-
-        it('should handle network error in apiSendInvoice', async () => {
-            await expect(
-                apiSendInvoice({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    bearerToken: 'test-token',
-                    clientMail: 'test@example.com',
-                    invoiceId: 'inv-123',
-                    httpClient: failingHttpClient('ECONNREFUSED'),
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
-
-        it('should handle network error in apiCreateItem', async () => {
-            await expect(
-                apiCreateItem({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    item: {
-                        name: 'Test Item',
-                        measureUnitId: MeasureUnit.PIECE,
-                        currencyCode: 'RON',
-                        categoryExternalId: 'MISCSRV',
-                    },
-                    httpClient: failingHttpClient('Network Error'),
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
-
-        it('should handle network error in apiGetAllItems', async () => {
-            await expect(
-                apiGetAllItems({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    httpClient: failingHttpClient('Connection failed'),
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
-
-        it('should handle network error in apiGetItemById', async () => {
-            await expect(
-                apiGetItemById({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    itemId: 'item-123',
-                    httpClient: failingHttpClient('Request timeout'),
-                })
-            ).rejects.toThrow(KeezApiError);
-        });
-
-        it('should handle network error in apiUpdateItem', async () => {
-            await expect(
-                apiUpdateItem({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    itemId: 'item-123',
-                    item: {
-                        name: 'Updated Item',
-                        code: 'UI001',
-                        measureUnitId: MeasureUnit.PIECE,
-                        currencyCode: 'RON',
-                        categoryExternalId: 'MISCSRV',
-                        isActive: true,
-                    },
-                    httpClient: failingHttpClient('Socket closed'),
-                })
-            ).rejects.toThrow(KeezApiError);
+            expect(error).toBeInstanceOf(KeezApiError);
+            expect((error as KeezApiError).message).toBe(`${failure}: Socket hang up`);
         });
 
         it('should handle network error in apiPatchItem', async () => {
-            await expect(
-                apiPatchItem({
-                    baseDomain,
-                    appId: 'test-app-id',
-                    appClientId: clientEid,
-                    bearerToken: 'test-token',
-                    itemId: 'item-123',
-                    item: {
-                        name: 'New Name',
-                    },
-                    // The read before the patch succeeds, so only the PATCH itself fails.
-                    httpClient: {
-                        ...failingHttpClient('Peer reset connection'),
-                        get: () => Promise.resolve({ data: { measureUnitId: MeasureUnit.PIECE } }),
-                    } as unknown as AxiosInstance,
-                })
-            ).rejects.toThrow('Failed to patch item: Peer reset connection');
+            // The read before the patch succeeds, so only the PATCH itself fails.
+            const request = ({ method }: AxiosRequestConfig) =>
+                method === 'get' ? Promise.resolve({ data: { measureUnitId: MeasureUnit.PIECE } }) : failingRequest();
+            const send = startTestCall({ httpClient: { request } as unknown as AxiosInstance });
+
+            await expect(apiPatchItem(send, 'item-123', { name: 'New Name' })).rejects.toThrow(
+                'Failed to patch item: Socket hang up'
+            );
         });
     });
 
     describe('Logger branch coverage', () => {
         it('should use debug log level when DEBUG env is set', async () => {
             // This test is more for completeness - the logger branch is based on LOG_LEVEL env
-            nock(baseDomain)
-                .post('/idp/connect/token')
-                .reply(200, {
-                    access_token: 'test-token',
-                    expires_in: 3600,
-                    token_type: 'Bearer',
-                    scope: 'public-api',
-                });
+            nock(baseDomain).post('/idp/connect/token').reply(200, {
+                access_token: 'test-token',
+                expires_in: 3600,
+                token_type: 'Bearer',
+                scope: 'public-api',
+            });
 
             const result = await apiGenerateToken({
                 baseDomain,
                 appId: 'test-app-id',
                 apiSecret: 'test-secret',
+                httpClient: axios,
+                logger: noopLogger,
             });
 
             expect(result.access_token).toBe('test-token');
