@@ -30,6 +30,7 @@ import {
     PatchItemRequest,
     UpdateItemRequest,
 } from './dto/items';
+import { buildRecipients } from './helpers/buildRecipients';
 import { KeezLogger, noopLogger } from './helpers/keezLogger';
 import { createHttpClient } from './http/createHttpClient';
 
@@ -163,6 +164,8 @@ export class KeezApi {
         emailOrParams: string | SendInvoiceEmailParams,
         invoiceExternalId: string
     ): Promise<string> {
+        // Checked here as well, so that an invalid recipient does not even request a token
+        buildRecipients(emailOrParams);
         const commonParams = await this.getCommonParams();
         if (typeof emailOrParams === 'string') {
             return apiSendInvoice({
