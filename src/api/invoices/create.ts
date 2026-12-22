@@ -3,7 +3,7 @@ import { InvoiceRequest } from '@/dto/createInvoiceRequest';
 import { InvoiceRequestV2 } from '@/dto/invoices';
 import { buildV2Body } from '@/api/invoices/buildV2Body';
 import { KeezApiError } from '@/errors/KeezError';
-import { HTTP_REQUEST_TIMEOUT_MS, DEFAULT_INVOICE_QUANTITY } from '@/config/constants';
+import { DEFAULT_INVOICE_QUANTITY } from '@/config/constants';
 import { MeasureUnit } from '@/config/measureUnit';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getCurrentDateNumber } from '@/helpers/currentDate';
@@ -20,6 +20,7 @@ interface CreateInvoiceParams {
     readonly bearerToken: string;
     readonly invoice: InvoiceRequest | InvoiceRequestV2;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -83,7 +84,7 @@ export async function apiCreateInvoice(params: CreateInvoiceParams): Promise<str
                 Authorization: `Bearer ${params.bearerToken}`,
                 'Content-Type': 'application/json',
             },
-            timeout: HTTP_REQUEST_TIMEOUT_MS,
+            signal: params.signal,
         });
 
         return response.data.externalId;

@@ -1,7 +1,6 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { AllItemsResponse, ItemFilterParams, ItemResponse } from '@/dto/items';
 import { KeezApiError } from '@/errors/KeezError';
-import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getErrorMessage, toUnexpectedResponseError } from '@/helpers/errorMessage';
 import { buildListQuery } from '@/helpers/buildListQuery';
@@ -15,6 +14,7 @@ interface GetAllItemsParams {
     readonly bearerToken: string;
     readonly filterParams?: ItemFilterParams;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -42,7 +42,7 @@ export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItem
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
             },
-            timeout: HTTP_REQUEST_TIMEOUT_MS,
+            signal: params.signal,
         });
     } catch (error) {
         if (axios.isAxiosError(error)) {

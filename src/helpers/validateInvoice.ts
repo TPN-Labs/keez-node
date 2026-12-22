@@ -7,7 +7,8 @@ import { InvoiceDate, toDateNumber } from '@/helpers/invoiceDate';
 import { isBlank } from '@/helpers/isBlank';
 import { roundAmount } from '@/helpers/roundAmount';
 
-const MAX_DISCOUNT_PERCENT = 100;
+// Keez documents 100% as the limit, but also rejects a discount of the whole line, as observed on staging
+const FULL_DISCOUNT_PERCENT = 100;
 
 type Discount = Pick<InvoiceLineItem, 'discountType' | 'discountPercent'>;
 
@@ -52,23 +53,25 @@ function checkPartner(problems: string[], partner: Partner | PartnerReference | 
     }
     if (isBlank(partner.isLegalPerson)) {
         problems.push('partner needs isLegalPerson, or the externalId of a partner that already exists in Keez');
-    } else if (!partner.isLegalPerson && isBlank(partner.addressDetails) && isBlank(partner.identificationNumber)) {
-        problems.push('partner needs addressDetails or identificationNumber (CNP) when it is a natural person');
+    } else if (!partner.isLegalPerson && isBlank(partner.addressDetails)) {
+        // Keez documents a CNP as an alternative, but rejects a natural person without an address, as observed on staging
+        problems.push('partner.addressDetails is required for a natural person');
     }
 }
 
+/** Keez ignores the percentage of any other discount type. */
 function checkDiscountPercent(problems: string[], discount: Discount, path: string): void {
+    if (discount.discountType !== 'Percent') {
+        return;
+    }
     const field = `${path}discountPercent`;
-    const isMissing = isBlank(discount.discountPercent);
     const percent = Number(discount.discountPercent);
-    if (discount.discountType === 'Percent' && isMissing) {
+    if (isBlank(discount.discountPercent)) {
         problems.push(`${field} is required when discountType is 'Percent'`);
-    } else if (!isMissing && Number.isNaN(percent)) {
+    } else if (Number.isNaN(percent)) {
         problems.push(`${field} must be a valid number`);
-    } else if (discount.discountType === 'Value' && percent) {
-        problems.push(`${field} is not allowed when discountType is 'Value'`);
-    } else if (percent > MAX_DISCOUNT_PERCENT) {
-        problems.push(`${field} cannot exceed ${MAX_DISCOUNT_PERCENT}`);
+    } else if (percent >= FULL_DISCOUNT_PERCENT) {
+        problems.push(`${field} must be below ${FULL_DISCOUNT_PERCENT}`);
     }
 }
 
@@ -80,15 +83,16 @@ function checkLine(problems: string[], line: InvoiceLineItem, path: string): voi
     // `netAmount` is what is left after the discount. Storno lines have negative amounts.
     const discountValue = Math.abs(roundAmount(Number(line.discountNetValue ?? 0)));
     const netAmount = Math.abs(roundAmount(Number(line.originalNetAmount ?? NaN)));
-    if (discountValue > netAmount) {
-        problems.push(`${path}discountNetValue cannot exceed the net amount before discount (originalNetAmount)`);
+    if (discountValue > 0 && discountValue >= netAmount) {
+        problems.push(`${path}discountNetValue must be below the net amount before discount (originalNetAmount)`);
     }
 }
 
 function hasSameDiscount(line: Discount, invoice: Discount): boolean {
     return (
         line.discountType === invoice.discountType &&
-        Number(line.discountPercent ?? 0) === Number(invoice.discountPercent ?? 0)
+        (invoice.discountType !== 'Percent' ||
+            Number(line.discountPercent ?? 0) === Number(invoice.discountPercent ?? 0))
     );
 }
 

@@ -214,17 +214,19 @@ describe('input validation', () => {
             [
                 'a natural person without address and CNP',
                 withFields({ partner: naturalPerson }),
-                'partner needs addressDetails or identificationNumber',
+                'partner.addressDetails is required',
             ],
             [
-                'a natural person with a blank address',
-                withFields({ partner: { ...naturalPerson, addressDetails: ' ', identificationNumber: '' } }),
-                'partner needs addressDetails or identificationNumber',
+                'a natural person with a CNP but a blank address',
+                withFields({
+                    partner: { ...naturalPerson, addressDetails: ' ', identificationNumber: '1920312418251' },
+                }),
+                'partner.addressDetails is required',
             ],
             [
-                'a line discount above 100%',
-                withLine({ ...discounted, discountPercent: 101 }),
-                'items[0].discountPercent cannot exceed 100',
+                'a line discount of 100%',
+                withLine({ ...discounted, discountPercent: 100 }),
+                'items[0].discountPercent must be below 100',
             ],
             [
                 'a percent discount without a percentage',
@@ -237,24 +239,19 @@ describe('input validation', () => {
                 'items[0].discountPercent must be a valid number',
             ],
             [
-                'a value discount with a percentage',
-                withLine({ ...discounted, discountType: 'Value' }),
-                'items[0].discountPercent is not allowed',
-            ],
-            [
-                'a discount above the net amount',
-                withLine({ ...discounted, discountNetValue: 100.01 }),
-                'items[0].discountNetValue cannot exceed',
+                'a discount equal to the net amount once rounded',
+                withLine({ ...discounted, discountNetValue: 100.001 }),
+                'items[0].discountNetValue must be below',
             ],
             [
                 'a storno discount above the net amount',
                 withLine({ ...discounted, originalNetAmount: -100, discountNetValue: -100.01 }),
-                'items[0].discountNetValue cannot exceed',
+                'items[0].discountNetValue must be below',
             ],
             [
                 'a global discount above 100%',
                 withLine({ ...discounted, discountPercent: 101 }, { discountType: 'Percent', discountPercent: 101 }),
-                'Invalid invoice: discountPercent cannot exceed 100',
+                'Invalid invoice: discountPercent must be below 100',
             ],
             [
                 'a global discount that a line lacks',
@@ -323,10 +320,16 @@ describe('input validation', () => {
         it.each<[string, InvoiceRequestV2]>([
             ['equal dates', withFields({ dueDate: 20260110 })],
             ['a natural person with an address', withFields({ partner: { ...naturalPerson, addressDetails: 'A 1' } })],
-            ['a natural person with a CNP', withFields({ partner: { ...naturalPerson, identificationNumber: '19' } })],
             ['a discount larger than the net amount left after it', withLine(discounted)],
-            ['a full discount', withLine({ ...discounted, discountPercent: 100, discountNetValue: 100 })],
-            ['a discount equal to the net amount once rounded', withLine({ ...discounted, discountNetValue: 100.001 })],
+            [
+                'a value discount with a percentage, which Keez ignores',
+                withLine({ ...discounted, discountType: 'Value' }),
+            ],
+            ['a line without value and discount', withLine({ originalNetAmount: 0, discountNetValue: 0 })],
+            [
+                'a discount just below the net amount',
+                withLine({ ...discounted, discountPercent: 99.99, discountNetValue: 99.99 }),
+            ],
             [
                 'a storno discount',
                 withLine({ ...discounted, quantity: -1, originalNetAmount: -100, discountNetValue: -60 }),
@@ -368,7 +371,11 @@ describe('input validation', () => {
             ['a series with spaces', { series: 'A B' }, 'series cannot contain spaces'],
             ['a malformed date', { documentDate: 2025011 }, 'documentDate must be'],
             ['a due date before today, the default document date', { dueDate: 20200101 }, 'cannot be before'],
-            ['a natural person without address and CNP', { partner: naturalPerson }, 'partner needs'],
+            [
+                'a natural person without address and CNP',
+                { partner: naturalPerson },
+                'partner.addressDetails is required',
+            ],
             ['a foreign currency without a rate', { currencyCode: 'EUR' }, 'exchangeRate is required'],
         ])('should reject %s', async (_case, fields, message) => {
             const error = await rejection(() => create(fields));

@@ -7,6 +7,7 @@ export { MeasureUnit } from './dist/types/src/config/measureUnit.js';
 export { ItemCategory } from './dist/types/src/config/itemCategory.js';
 export { KeezConstructor } from './dist/types/src/config/constructorParam.js';
 export { InvoiceDate } from './dist/types/src/helpers/invoiceDate.js';
+export { KeezRequestOptions } from './dist/types/src/config/requestOptions.js';
 
 // Logger
 export { KeezLogger, noopLogger } from './dist/types/src/helpers/keezLogger.js';
