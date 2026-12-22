@@ -498,6 +498,26 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 | `KeezAuthError` | Authentication errors (extends `KeezError`) |
 | `KeezApiError` | API request errors (extends `KeezError`) |
 
+For a failed HTTP request, `originalError` is a plain object without the request headers and body, also available as the standard `cause`:
+
+| Field | Description |
+|-------|-------------|
+| `status` | HTTP status, `undefined` if there was no response |
+| `code` | Error code, e.g. `ERR_BAD_REQUEST` or `ECONNABORTED` |
+| `method` | HTTP method, e.g. `POST` |
+| `url` | Requested URL |
+| `responseData` | Response body, `undefined` if there was no response |
+
+#### Upgrading from 1.4.1 or earlier
+
+> **Security:** up to and including 1.4.1, `originalError` was the raw axios error, which contains your API secret or the
+> bearer token. If you logged these errors or sent them to a service such as Sentry, check whether the secret was exposed.
+
+- `originalError` is no longer an axios error, so `axios.isAxiosError(error.originalError)` is now `false`. Read
+  `originalError.status` and `originalError.responseData` instead of `originalError.response.status` and
+  `originalError.response.data`.
+- The request headers, request body and response headers are no longer available on the error.
+
 ## Examples
 
 ### Creating an invoice (v2 -- multi-item, recommended)

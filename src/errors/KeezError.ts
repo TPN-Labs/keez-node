@@ -1,11 +1,21 @@
+import { sanitizeError } from '@/helpers/sanitizeError';
+
 export class KeezError extends Error {
+    /**
+     * What caused this error, also available as `cause`. For a failed HTTP request this is
+     * `{ status, code, method, url, responseData }`, never the axios error, which holds credentials.
+     */
+    public readonly originalError?: unknown;
+
     constructor(
         message: string,
         public readonly statusCode?: number,
-        public readonly originalError?: unknown
+        originalError?: unknown
     ) {
-        super(message);
+        const cause = sanitizeError(originalError);
+        super(message, cause === undefined ? undefined : { cause });
         this.name = 'KeezError';
+        this.originalError = cause;
     }
 }
 
