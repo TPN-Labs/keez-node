@@ -85,6 +85,8 @@ const keezApi = new KeezApi({
 
 Only idempotent requests (GET, PUT, DELETE) are retried on 502/503/504 responses and network errors. Non-idempotent requests (POST, PATCH — e.g. creating an invoice) are retried only on HTTP 429, because a rate-limited request was never processed, while after a 502/503/504 or a network error the server may already have applied the request and a retry could duplicate it. Set `retryNonIdempotentRequests: true` to restore retries for POST/PATCH on 502/503/504 and network errors as well.
 
+The authentication request is a POST, but it is safe to repeat, so it is retried like an idempotent request regardless of `retryNonIdempotentRequests`. Rejected credentials (HTTP 400 or 401) are not retried.
+
 HTTP 500 is never retried, for any method and regardless of `retryNonIdempotentRequests`: Keez uses it to report validation errors, such as an item name already in use, so the error is thrown after a single request.
 
 If Keez answers with HTTP 401, for example because the token was revoked before it expired, the SDK requests a new token and repeats the call once, for any method and regardless of `maxRetries`. A second 401 is thrown as a `KeezApiError`. If the new token cannot be obtained, a `KeezAuthError` is thrown.
@@ -299,6 +301,8 @@ Both contain every field Keez returns, including fields the types do not declare
 | `cc` | `string[]?` | CC recipients |
 | `bcc` | `string[]?` | BCC recipients |
 
+Keez does not validate the recipients and reports success even when there are none. A `KeezError` is therefore thrown, and nothing is sent, when `to` or any `cc` / `bcc` entry is missing, blank or has no `@`. The same applies when the email is passed as a string.
+
 ### CreateItemRequest
 
 | Property | Type | Required | Description |
@@ -496,7 +500,7 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 
 | Class | Description |
 |-------|-------------|
-| `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and`, or an ID that is empty, not a string, or contains a slash where it is part of the URL |
+| `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and`, an ID that is empty, not a string, or contains a slash where it is part of the URL, or a missing or invalid email recipient |
 | `KeezAuthError` | Authentication errors (extends `KeezError`) |
 | `KeezApiError` | API request errors (extends `KeezError`) |
 
@@ -509,6 +513,10 @@ For a failed HTTP request, `originalError` is a plain object without the request
 | `method` | HTTP method, e.g. `POST` |
 | `url` | Requested URL |
 | `responseData` | Response body, `undefined` if there was no response. For `downloadInvoicePdf` it is the decoded JSON or text, not a `Buffer` |
+
+When Keez rejects an invoice, the message of the error thrown by `createInvoice` and `validateInvoice` contains every
+reason Keez gives, e.g. `Failed to create invoice: Erori de validare;Articolul (item-id) nu exista!`. The error codes are in
+`originalError.responseData`.
 
 When Keez answers a read with a successful status but an unusable body, such as an invoice list without `data`, a
 `KeezApiError` is thrown with that status as `statusCode`. Its message, which is also passed to the logger, contains the

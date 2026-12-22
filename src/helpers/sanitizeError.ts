@@ -21,8 +21,8 @@ export function sanitizeError(error: unknown): unknown {
 }
 
 /**
- * Also looks inside other errors: the token call uses the global axios instance, so an interceptor
- * of the application can wrap the axios error in its own, as `cause` or any other property.
+ * Also looks inside other errors: a call made without `httpClient` uses the global axios instance, so an
+ * interceptor of the application can wrap the axios error in its own, as `cause` or any other property.
  */
 function findAxiosError(error: unknown, visited = new Set<unknown>()): AxiosError | undefined {
     if (axios.isAxiosError(error)) {

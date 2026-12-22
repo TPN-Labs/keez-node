@@ -30,6 +30,7 @@ import {
     PatchItemRequest,
     UpdateItemRequest,
 } from './dto/items';
+import { buildRecipients } from './helpers/buildRecipients';
 import { KeezLogger, noopLogger } from './helpers/keezLogger';
 import { createHttpClient } from './http/createHttpClient';
 import { KeezApiError } from './errors/KeezError';
@@ -111,6 +112,7 @@ export class KeezApi {
                 baseDomain: this.getBaseDomain(),
                 appId: this.appId,
                 apiSecret: this.apiSecret,
+                httpClient: this.httpClient,
                 logger: this.logger,
             });
             // After a mode change the token is only for the calls that were already waiting for it
@@ -195,6 +197,8 @@ export class KeezApi {
         emailOrParams: string | SendInvoiceEmailParams,
         invoiceExternalId: string
     ): Promise<string> {
+        // Checked here as well, so that an invalid recipient does not even request a token
+        buildRecipients(emailOrParams);
         return this.request(commonParams =>
             apiSendInvoice({
                 ...commonParams,
