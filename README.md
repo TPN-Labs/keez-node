@@ -21,6 +21,8 @@ npm install keez-invoicing
 
 Requires Node.js 18 or newer.
 
+Coming from version 1? Read [Upgrading from 1.x](#upgrading-from-1x) first.
+
 ## Configuration
 
 ### Constructor Options
@@ -129,7 +131,7 @@ await keezApi.items.create(item);
 The flat methods, such as `keezApi.getAllInvoices()`, do the same but are deprecated. They keep working; the tables below
 show the replacement of each one.
 
-> **Type changes after 1.4.1:** the internal methods `ensureValidToken` and `getCommonParams` are removed from
+> **Type changes in 2.0.0:** the internal methods `ensureValidToken` and `getCommonParams` are removed from
 > `KeezApi`. The sub-client types are exported as `InvoiceClient`, `ItemClient` and `NomenclatureClient`.
 
 ### Invoice Methods
@@ -224,7 +226,7 @@ IDs follow the [Keez measure unit nomenclature](https://app.keez.ro/help/api/dat
 | `30` | `THOUSAND_PIECES` | Thousand pieces (1000 Bucati) |
 | `31` | `LINEAR_METER` | Linear meter (Metru liniar) |
 
-> **Breaking change after 1.4.1:** up to and including 1.4.1, every `MeasureUnit` value except `PIECE` had the wrong ID, so Keez stored a different unit than the one requested (e.g. `HOUR` was stored as kilowatt hour). The API did not reject these requests.
+> **Breaking change in 2.0.0:** up to and including 1.4.1, every `MeasureUnit` value except `PIECE` had the wrong ID, so Keez stored a different unit than the one requested (e.g. `HOUR` was stored as kilowatt hour). The API did not reject these requests.
 >
 > - Review items and invoices created with any unit other than `PIECE`.
 > - Replace stored or hardcoded numeric IDs that came from the old enum.
@@ -336,7 +338,7 @@ Both contain every field Keez returns, including fields the types do not declare
 - Set `storno` again on every `invoices.update` call for a storno invoice. Keez does not return it, and an update without it removes the reference to the reversed invoice.
 - To create a new invoice from a fetched one, remove its `number`, which is now sent to Keez. Otherwise the copy asks for a number that is already in use.
 
-> **Type changes after 1.4.1:** fields that Keez can leave out are now optional: `referenceCurrencyCode`, `exciseAmount` and the discount fields; `countyCode` and `addressDetails` on `Partner`, also in requests, where Keez only requires them for some partners; `itemDescription`, `unVatCategory` and `unVatExemptionReason` on the lines. They could already be `undefined` before.
+> **Type changes in 2.0.0:** fields that Keez can leave out are now optional: `referenceCurrencyCode`, `exciseAmount` and the discount fields; `countyCode` and `addressDetails` on `Partner`, also in requests, where Keez only requires them for some partners; `itemDescription`, `unVatCategory` and `unVatExemptionReason` on the lines. They could already be `undefined` before.
 
 ### AllInvoicesResponse
 
@@ -383,7 +385,7 @@ Keez does not validate the recipients and reports success even when there are no
 
 `items.create` always creates a new item and ignores an `externalId` on the object you pass, so a fetched item can be copied. To choose the ID yourself, use `items.createWithId`.
 
-> **Breaking change after 1.4.1:** item fields now use the Keez names. In plain JavaScript, or when an object is built separately from the call, the old names are ignored without an error.
+> **Breaking change in 2.0.0:** item fields now use the Keez names. In plain JavaScript, or when an object is built separately from the call, the old names are ignored without an error.
 >
 > | Up to 1.4.1 | Now |
 > |-------------|-----|
@@ -1043,6 +1045,41 @@ try {
 }
 ```
 
+## Upgrading from 1.x
+
+Version 2.0.0 has breaking changes. Three of them need a check of your data, not only of your code:
+
+1. **The API secret in errors.** Up to and including 1.4.1, a thrown error contained your API secret or the bearer token.
+   If you logged these errors or sent them to a service such as Sentry, check whether the secret was exposed, and
+   replace it if it was. See [Error Classes](#error-classes).
+2. **Foreign currency invoices.** Keez billed the plain amounts of an invoice in its `currencyCode`. If you sent RON
+   amounts there for an invoice in another currency, without a `referenceCurrencyCode`, the invoice was issued for the
+   wrong total. Review those invoices. See [Foreign currency invoices](#foreign-currency-invoices).
+3. **Measure units.** Every `MeasureUnit` value except `PIECE` pointed at another unit in Keez. Review the items and
+   invoices created with them. See [MeasureUnit Enum](#measureunit-enum).
+
+Then change your code:
+
+| If you use | Do this | Details |
+|------------|---------|---------|
+| `MeasureUnit` | Replace `PACK` and `SERVICE`, which are removed, and any stored numeric ID that came from the old enum | [MeasureUnit Enum](#measureunit-enum) |
+| `PaymentType.MEAL_VOUCHER` | Use another payment type; Keez does not have this one | [PaymentType Enum](#paymenttype-enum) |
+| Items | Rename the fields to the Keez names and add the fields that are now required | [CreateItemRequest](#createitemrequest) |
+| List filters | Check the result of filtered calls: Keez now applies the filters, which it used to ignore. `status` only accepts `'Valid'`, `'Draft'` or `'Canceled'` | [InvoiceFilterParams](#invoicefilterparams) |
+| `Partner` | Extend `LegalPartner` or `NaturalPartner` instead of `Partner`, and remove an `externalId` that is not a Keez identifier | [Partner](#partner) |
+| Foreign currency invoices | Put the foreign currency amounts in the plain fields, or set `referenceCurrencyCode` | [Foreign currency invoices](#foreign-currency-invoices) |
+| `originalError` | Read `originalError.status` and `originalError.responseData`; it is no longer an axios error | [Error Classes](#error-classes) |
+| `downloadInvoicePdf` | Catch the `KeezApiError` that is now thrown when Keez answers with something other than a PDF | [Error Classes](#error-classes) |
+| Invalid input | Catch `KeezValidationError`: invalid constructor options, IDs, recipients and invoices are rejected before a request is sent | [Input validation](#input-validation) |
+| Retries on HTTP 500 | Do not expect them. Keez uses this status for validation errors, so it is no longer retried | [Retry Behavior](#retry-behavior) |
+| `ensureValidToken`, `getCommonParams` | Remove the calls; these internal methods are no longer in the types of `KeezApi` | [API Reference](#api-reference) |
+
+The flat methods, such as `keezApi.getAllInvoices()`, keep working but are deprecated. Use the sub-clients, such as
+`keezApi.invoices.getAll()`.
+
+[CHANGELOG.md](https://github.com/TPN-Labs/keez-node/blob/main/CHANGELOG.md) has the complete list, with the pull request
+of each change.
+
 ## Changelog
 
 See [CHANGELOG.md](https://github.com/TPN-Labs/keez-node/blob/main/CHANGELOG.md).
@@ -1071,4 +1108,4 @@ Two more suites run against Keez staging and need `KEEZ_STAGING_APP_ID`, `KEEZ_S
 
 ## License
 
-Copyright 2023 - 2026 [TPN LABS](https://tpn-labs.com) - All rights reserved. This project is [BSD-3-Clause](LICENSE) licensed.
+Copyright 2023 - 2027 [TPN LABS](https://tpn-labs.com) - All rights reserved. This project is [BSD-3-Clause](LICENSE) licensed.
