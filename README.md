@@ -352,8 +352,8 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | `netAmount` | `number` | Yes | Net amount |
 | `vatAmount` | `number` | Yes | VAT amount |
 | `grossAmount` | `number` | Yes | Gross amount |
-| `documentDate` | `number` | No | Document date (YYYYMMDD) |
-| `dueDate` | `number` | No | Due date (YYYYMMDD) |
+| `documentDate` | `number` | No | Document date (YYYYMMDD). Defaults to today's date in Romania, whatever the time zone of the host |
+| `dueDate` | `number` | No | Due date (YYYYMMDD). Defaults to today's date in Romania, or to `documentDate` if that is later |
 | `measureUnitId` | `number` | No | Measure unit ID |
 | `quantity` | `number` | No | Quantity |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
