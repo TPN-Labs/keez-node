@@ -109,6 +109,7 @@ export class KeezApi {
                 baseDomain: this.getBaseDomain(),
                 appId: this.appId,
                 apiSecret: this.apiSecret,
+                httpClient: this.httpClient,
                 logger: this.logger,
             });
             // After a mode change the token is only for the calls that were already waiting for it

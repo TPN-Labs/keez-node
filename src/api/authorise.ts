@@ -1,4 +1,4 @@
-import axios, { AxiosResponse } from 'axios';
+import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { AuthResponse } from '@/dto/authResponse';
 import { KeezAuthError } from '@/errors/KeezError';
 import {
@@ -9,16 +9,19 @@ import {
 } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getErrorMessage } from '@/helpers/errorMessage';
+import { RetryableRequestConfig } from '@/http/createHttpClient';
 
 interface GenerateTokenParams {
     readonly baseDomain: string;
     readonly appId: string;
     readonly apiSecret: string;
+    readonly httpClient?: AxiosInstance;
     readonly logger?: KeezLogger;
 }
 
 export async function apiGenerateToken(params: GenerateTokenParams): Promise<AuthResponse> {
     const log = params.logger ?? noopLogger;
+    const client = params.httpClient ?? axios;
     const url = `${params.baseDomain}/idp/connect/token`;
     const formData = new URLSearchParams({
         client_id: `app${params.appId}`,
@@ -27,17 +30,21 @@ export async function apiGenerateToken(params: GenerateTokenParams): Promise<Aut
         scope: 'public-api',
     });
 
-    // The lifetime starts when Keez issues the token, so a slow response must not extend it
+    const config: RetryableRequestConfig = {
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        timeout: HTTP_REQUEST_TIMEOUT_MS,
+        // Asking for a token twice has no side effects, unlike the other POST requests
+        retryAlways: true,
+    };
+
+    // The lifetime starts when Keez issues the token, so a slow response or a retry must not extend it
     const requestedAt = Date.now();
-    // An interceptor of the application on the global axios instance can swallow the response
+    // Without `httpClient`, an interceptor of the application on the global axios instance can swallow the response
     let response: AxiosResponse<unknown> | undefined;
     try {
-        response = await axios.post(url, formData.toString(), {
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            timeout: HTTP_REQUEST_TIMEOUT_MS,
-        });
+        response = await client.post(url, formData.toString(), config);
     } catch (error) {
         if (axios.isAxiosError(error)) {
             const errorMessage = getErrorMessage(error);

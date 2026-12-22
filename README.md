@@ -85,6 +85,8 @@ const keezApi = new KeezApi({
 
 Only idempotent requests (GET, PUT, DELETE) are retried on 502/503/504 responses and network errors. Non-idempotent requests (POST, PATCH — e.g. creating an invoice) are retried only on HTTP 429, because a rate-limited request was never processed, while after a 502/503/504 or a network error the server may already have applied the request and a retry could duplicate it. Set `retryNonIdempotentRequests: true` to restore retries for POST/PATCH on 502/503/504 and network errors as well.
 
+The authentication request is a POST, but it is safe to repeat, so it is retried like an idempotent request regardless of `retryNonIdempotentRequests`. Rejected credentials (HTTP 400 or 401) are not retried.
+
 HTTP 500 is never retried, for any method and regardless of `retryNonIdempotentRequests`: Keez uses it to report validation errors, such as an item name already in use, so the error is thrown after a single request.
 
 ## API Reference
