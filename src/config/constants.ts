@@ -11,6 +11,10 @@ export const MILLISECONDS_IN_MINUTE = SECONDS_IN_MINUTE * MILLISECONDS_IN_SECOND
 export const HTTP_REQUEST_TIMEOUT_MS = 30 * MILLISECONDS_IN_SECOND; // 30 seconds
 export const DOWNLOAD_REQUEST_TIMEOUT_MS = 60 * MILLISECONDS_IN_SECOND; // 60 seconds
 
+// Delay before retrying a failed request
+export const RETRY_BASE_DELAY_MS = MILLISECONDS_IN_SECOND; // 1 second
+export const RETRY_MAX_DELAY_MS = 30 * MILLISECONDS_IN_SECOND; // 30 seconds
+
 // Token expiry buffer (refresh token before it actually expires): the smaller of the two applies,
 // so that a short-lived token is not already expired when it arrives
 export const TOKEN_EXPIRY_BUFFER_MS = 5 * MILLISECONDS_IN_MINUTE; // 5 minutes

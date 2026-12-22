@@ -1,6 +1,5 @@
 import axios, { AxiosInstance } from 'axios';
 import { KeezApiError } from '@/errors/KeezError';
-import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid } from '@/helpers/encodePathId';
@@ -13,6 +12,7 @@ interface DeleteInvoiceParams {
     readonly bearerToken: string;
     readonly invoiceId: string;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -31,7 +31,7 @@ export async function apiDeleteInvoice(params: DeleteInvoiceParams): Promise<voi
                 'Content-Type': 'application/json',
             },
             data: body,
-            timeout: HTTP_REQUEST_TIMEOUT_MS,
+            signal: params.signal,
         });
     } catch (error) {
         if (axios.isAxiosError(error)) {

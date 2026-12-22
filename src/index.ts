@@ -6,6 +6,7 @@ export { PaymentType } from './config/paymentType';
 export { MeasureUnit } from './config/measureUnit';
 export { ItemCategory } from './config/itemCategory';
 export { KeezConstructor } from './config/constructorParam';
+export { KeezRequestOptions } from './config/requestOptions';
 
 // Logger
 export { KeezLogger, noopLogger } from './helpers/keezLogger';
