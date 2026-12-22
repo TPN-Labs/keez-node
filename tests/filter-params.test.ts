@@ -135,7 +135,7 @@ describe('Filter Parameters Tests', () => {
             expect(result.data).toHaveLength(1);
         });
 
-        it.each(['SMITH AND SONS', 'SMITH AND'])(
+        it.each(['SMITH AND SONS', 'Smith and Sons', 'SMITH AND'])(
             'should reject the filter value "%s" because it contains the AND separator',
             async partnerName => {
                 const listRequest = nock(baseDomain)
@@ -143,18 +143,18 @@ describe('Filter Parameters Tests', () => {
                     .query(true)
                     .reply(200, mockInvoicesResponse);
 
-                await expect(keezApi.getAllInvoices({ partnerName })).rejects.toThrow(/partnerName.*" AND "/);
+                await expect(keezApi.getAllInvoices({ partnerName })).rejects.toThrow(/partnerName.*the word "AND"/);
                 expect(listRequest.isDone()).toBe(false);
             }
         );
 
-        it('should accept filter values that merely contain the letters "and"', async () => {
+        it('should accept filter values that contain "and" only inside a word', async () => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices`)
-                .query({ filter: 'partnerName[like]:BRAND and Sons' })
+                .query({ filter: 'partnerName[like]:BRAND ANDREI' })
                 .reply(200, mockInvoicesResponse);
 
-            const result = await keezApi.getAllInvoices({ partnerName: 'BRAND and Sons' });
+            const result = await keezApi.getAllInvoices({ partnerName: 'BRAND ANDREI' });
             expect(result.data).toHaveLength(1);
         });
 

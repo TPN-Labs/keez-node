@@ -3,14 +3,7 @@ import { OrderBy } from '@/dto/common/orderParams';
 import { ItemResponse } from './itemResponse';
 
 export type ItemOrderProperty =
-    | 'name'
-    | 'code'
-    | 'currencyCode'
-    | 'isActive'
-    | 'lastPrice'
-    | 'categoryExternalId'
-    | 'categoryName'
-    | 'categoryVatPercent';
+    'name' | 'code' | 'currencyCode' | 'isActive' | 'lastPrice' | 'categoryExternalId' | 'categoryName';
 
 export interface ItemFilterParams extends PaginationParams {
     /** Matches items whose name contains this value. */

@@ -50,10 +50,10 @@ export function buildListQuery(params: ListParams, conditions: ReadonlyArray<Fil
 }
 
 function formatCondition({ option, target, value }: FilterCondition): string {
-    // Keez documents no way to escape the separator. Sending it would change
-    // the meaning of the filter and could silently return the wrong records.
-    if (/\sAND(\s|$)/.test(String(value))) {
-        throw new KeezError(`Invalid "${option}" filter: Keez filter values cannot contain "${SEPARATOR}"`);
+    // Keez splits on "and" in any letter case, documents no way to escape it, and
+    // silently drops the part after it, so the call would return wrong records.
+    if (/\sAND(\s|$)/i.test(String(value))) {
+        throw new KeezError(`Invalid "${option}" filter: Keez filter values cannot contain the word "AND"`);
     }
     return `${target}:${value}`;
 }

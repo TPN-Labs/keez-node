@@ -1,7 +1,8 @@
 import { PaginationParams } from '@/dto/common/paginationParams';
 import { OrderBy } from '@/dto/common/orderParams';
 
-export type InvoiceStatus = 'Valid' | 'Draft' | 'Cancelled';
+/** Keez documents `Cancelled`, but the API returns and matches only `Canceled`. */
+export type InvoiceStatus = 'Valid' | 'Draft' | 'Canceled';
 
 export type InvoiceOrderProperty =
     'series' | 'number' | 'documentDate' | 'dueDate' | 'currencyCode' | 'status' | 'clientName' | 'partnerName';

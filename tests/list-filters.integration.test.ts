@@ -29,7 +29,8 @@ describe('List filters on Keez staging', () => {
             `${keezApi.getBaseDomain()}/api/v1.0/public-api/${KEEZ_STAGING_CLIENT_EID}/${resource}`,
             { headers: { Authorization: `Bearer ${token}` } }
         );
-        return response.data.data;
+        // Invoices come wrapped in `data`, items as a bare array.
+        return Array.isArray(response.data) ? response.data : response.data.data;
     }
 
     // Picks a value that some rows match and others do not.

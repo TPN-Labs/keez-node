@@ -210,14 +210,14 @@ import {
 |----------|------|-------------|
 | `offset` | `number?` | Pagination offset |
 | `count` | `number?` | Number of records to return |
-| `status` | `InvoiceStatus?` | Filter by invoice status: `'Valid'`, `'Draft'` or `'Cancelled'` |
+| `status` | `InvoiceStatus?` | Filter by invoice status: `'Valid'`, `'Draft'` or `'Canceled'` |
 | `fromDate` | `number?` | Earliest document date, inclusive (`yyyyMMdd`) |
 | `toDate` | `number?` | Latest document date, inclusive (`yyyyMMdd`) |
 | `series` | `string?` | Filter by invoice series (exact match) |
 | `partnerName` | `string?` | Filter by partner name (contains) |
 | `order` | `OrderBy<InvoiceOrderProperty>[]?` | Sort order, e.g. `[{ property: 'documentDate', direction: 'DESC' }]`. Direction defaults to `ASC` |
 
-Text filter values cannot contain ` AND ` (upper case, surrounded by spaces): Keez uses it to separate conditions and documents no way to escape it. Such a call throws a `KeezError`. The same applies to `ItemFilterParams`.
+Text filter values cannot contain the separate word `and`, in any letter case: Keez uses it to separate conditions and documents no way to escape it. Filter by part of the name instead. Such a call throws a `KeezError`. The same applies to `ItemFilterParams`.
 
 ### ItemFilterParams
 
