@@ -65,6 +65,10 @@ const calls: [string, (api: KeezApi, options: KeezRequestOptions) => Promise<unk
     ['items.createWithId', (api, options) => api.items.createWithId('id', item, options)],
     ['items.update', (api, options) => api.items.update('id', item, options)],
     ['items.patch', (api, options) => api.items.patch('id', { name: 'New' }, options)],
+    ['getMeasureUnits', (api, options) => api.getMeasureUnits(options)],
+    ['getPaymentTypes', (api, options) => api.getPaymentTypes(options)],
+    ['nomenclature.measureUnits', (api, options) => api.nomenclature.measureUnits(options)],
+    ['nomenclature.paymentTypes', (api, options) => api.nomenclature.paymentTypes(options)],
 ];
 
 describe('request options', () => {

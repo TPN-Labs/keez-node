@@ -45,5 +45,8 @@ export {
     AllItemsResponse,
 } from './dto/items';
 
+// Nomenclature DTOs
+export { MeasureUnitResponse, PaymentTypeResponse } from './dto/nomenclature';
+
 // Auth DTOs
 export { AuthResponse } from './dto/authResponse';

@@ -23,6 +23,7 @@ import {
     apiUpdateItem,
     apiPatchItem,
 } from './api/items';
+import { apiGetMeasureUnits, apiGetPaymentTypes } from './api/nomenclature';
 import {
     AllItemsResponse,
     CreateItemRequest,
@@ -31,6 +32,7 @@ import {
     PatchItemRequest,
     UpdateItemRequest,
 } from './dto/items';
+import { MeasureUnitResponse, PaymentTypeResponse } from './dto/nomenclature';
 import { rejectOnAbort } from './helpers/abortable';
 import { buildRecipients } from './helpers/buildRecipients';
 import { KeezLogger, noopLogger } from './helpers/keezLogger';
@@ -56,6 +58,7 @@ export class KeezApi {
 
     public readonly invoices: InvoiceClient;
     public readonly items: ItemClient;
+    public readonly nomenclature: NomenclatureClient;
 
     constructor(params: KeezConstructor) {
         this.appId = params.applicationId;
@@ -73,6 +76,7 @@ export class KeezApi {
         });
         this.invoices = new InvoiceClient(this);
         this.items = new ItemClient(this);
+        this.nomenclature = new NomenclatureClient(this);
     }
 
     /**
@@ -412,6 +416,18 @@ export class KeezApi {
             options
         );
     }
+
+    // ==================== NOMENCLATURE METHODS ====================
+
+    /** Get the measure units Keez currently has. The `MeasureUnit` enum is a fixed copy of their IDs. */
+    public async getMeasureUnits(options?: KeezRequestOptions): Promise<MeasureUnitResponse[]> {
+        return this.request(commonParams => apiGetMeasureUnits(commonParams), options);
+    }
+
+    /** Get the payment types Keez currently has. The `PaymentType` enum is a fixed copy of their IDs. */
+    public async getPaymentTypes(options?: KeezRequestOptions): Promise<PaymentTypeResponse[]> {
+        return this.request(commonParams => apiGetPaymentTypes(commonParams), options);
+    }
 }
 
 // ==================== RESOURCE-SCOPED SUB-CLIENTS ====================
@@ -498,5 +514,17 @@ class ItemClient {
 
     async patch(itemId: string, item: PatchItemRequest, options?: KeezRequestOptions): Promise<void> {
         return this.api.patchItem(itemId, item, options);
+    }
+}
+
+class NomenclatureClient {
+    constructor(private readonly api: KeezApi) {}
+
+    async measureUnits(options?: KeezRequestOptions): Promise<MeasureUnitResponse[]> {
+        return this.api.getMeasureUnits(options);
+    }
+
+    async paymentTypes(options?: KeezRequestOptions): Promise<PaymentTypeResponse[]> {
+        return this.api.getPaymentTypes(options);
     }
 }
