@@ -386,7 +386,7 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | `discountNetValueCurrency` | `number` | No | Defaults to the total of the lines |
 | `discountGrossValueCurrency` | `number` | No | Defaults to the total of the lines |
 | `discountVatValueCurrency` | `number` | No | Defaults to the total of the lines |
-| `notes` | `string` | No | Invoice notes |
+| `notes` | `string` | No | Invoice notes, printed at the bottom of the invoice. Sent to Keez as `comments`, and returned under that name by `getInvoiceByExternalId` |
 | `discountType` | `'Percent' \| 'Value'` | No | Global discount type; set only when the discount applies to the whole invoice |
 | `discountPercent` | `number` | No | Global discount percentage (required by Keez when `discountType` is `'Percent'`, not allowed when it is `'Value'`) |
 | `discountValueOnNet` | `boolean` | No | Discount applied on net; defaults to the value the discounted lines share |
@@ -425,7 +425,7 @@ For a global discount, Keez requires every line to carry the same discount setti
 | `discountNetValue` | `number` | No | Discount net value |
 | `discountGrossValue` | `number` | No | Discount gross value |
 | `discountVatValue` | `number` | No | Discount VAT value |
-| `description` | `string` | No | Line item description |
+| `description` | `string` | No | Line description, printed under the item name. Sent to Keez as `itemDescription`, and returned under that name by `getInvoiceByExternalId`. The item name itself always comes from the catalogue |
 
 ### Partner
 

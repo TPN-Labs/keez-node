@@ -57,6 +57,8 @@ export interface Item {
 }
 
 export interface InvoiceResponse {
+    /** The `notes` of the invoice request. Missing when the invoice has none. */
+    comments?: string;
     currencyCode: string;
     discountGrossValue?: number;
     discountNetValue?: number;
@@ -80,7 +82,6 @@ export interface InvoiceResponse {
     status: string;
     vatAmount: number;
     vatOnCollection: boolean;
-    comments?: string;
     /** Amount still to be paid. Returned by Keez, but not in its docs. */
     remainingAmount: number;
     /** Returned by Keez, but not in its docs. */

@@ -196,6 +196,7 @@ describe('apiGetInvoiceByExternalId', () => {
             discountVatValue: 0,
             discountValueOnNet: false,
             exciseAmount: 0,
+            comments: 'PO 4711',
             documentDate: 20230423,
             dueDate: 20230430,
             exchangeRate: 1,
@@ -264,6 +265,8 @@ describe('apiGetInvoiceByExternalId', () => {
         expect(result.partner.partnerName).toBe('Test Partner');
         expect(result.items).toHaveLength(1);
         expect(result.items[0].itemName).toBe('Test Item Name');
+        expect(result.items[0].itemDescription).toBe('Test Item');
+        expect(result.comments).toBe('PO 4711');
     });
 
     test('should throw KeezApiError when invoice not found', async () => {
