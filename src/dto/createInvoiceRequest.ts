@@ -1,15 +1,50 @@
 import { PaymentType } from '@/config/paymentType';
 
-export interface Partner {
+interface PartnerDetails {
+    /** Identifier of a partner that already exists in Keez, which rejects an unknown one. See `PartnerReference`. */
+    externalId?: string;
     addressDetails: string;
+    /** For Bucharest, Keez only accepts a sector, e.g. 'Sector 1'. */
     cityName: string;
     countryCode: string;
     countryName: string;
+    /** ISO 3166-2 code, e.g. 'RO-B'. */
     countyCode: string;
     countyName: string;
-    identificationNumber: string;
-    isLegalPerson: boolean;
     partnerName: string;
+}
+
+export interface LegalPartner extends PartnerDetails {
+    isLegalPerson: true;
+    /**
+     * Numeric CUI only for a Romanian company, e.g. '12345678': the 'RO' prefix goes in `taxAttribute`. For a
+     * foreign company, the number including its country code, e.g. 'FR12345678901', which Keez rejects without it.
+     */
+    identificationNumber: string;
+    /**
+     * Tax attribute. For a Romanian company Keez builds 'RO12345678' from 'RO' and '12345678'. Use 'RO' for a Romanian VAT payer
+     * and leave it out for a Romanian non-payer. For a foreign company use 'EU' if it is registered for VAT in the
+     * European Union, otherwise its country code.
+     */
+    taxAttribute?: string;
+    /** Trade register number, e.g. 'J20/1234/2022'. */
+    registrationNumber?: string;
+}
+
+export interface NaturalPartner extends PartnerDetails {
+    isLegalPerson: false;
+    /** Personal identification number (CNP). */
+    identificationNumber?: string;
+}
+
+export type Partner = LegalPartner | NaturalPartner;
+
+/**
+ * A partner that already exists in Keez, which needs no other details. Keez rejects an unknown identifier.
+ * The other partner fields are disallowed, so a `Partner` with missing details does not compile as a reference.
+ */
+export interface PartnerReference extends Partial<Record<Exclude<keyof LegalPartner, 'externalId'>, never>> {
+    externalId: string;
 }
 
 export interface InvoiceDetail {
@@ -57,7 +92,7 @@ export interface InvoiceRequest {
     dueDate?: number;
     itemId: string;
     measureUnitId?: number;
-    partner: Partner;
+    partner: Partner | PartnerReference;
     paymentType: PaymentType;
     quantity?: number;
     series: string;

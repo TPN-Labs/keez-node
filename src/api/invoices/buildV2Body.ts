@@ -1,4 +1,5 @@
 import { InvoiceLineItem, InvoiceRequestV2 } from '@/dto/invoices';
+import { toPartnerBody } from '@/api/invoices/partnerMapper';
 import { buildV2CurrencyFields } from '@/helpers/invoiceCurrency';
 import { roundAmount } from '@/helpers/roundAmount';
 
@@ -101,17 +102,7 @@ export function buildV2Body(inv: InvoiceRequestV2) {
         discountType: inv.discountType,
         discountPercent: inv.discountPercent,
         discountValueOnNet: inv.discountValueOnNet ?? sharedDiscountValueOnNet(inv.items),
-        partner: {
-            isLegalPerson: inv.partner.isLegalPerson,
-            partnerName: inv.partner.partnerName,
-            identificationNumber: inv.partner.identificationNumber,
-            countryCode: inv.partner.countryCode,
-            countryName: inv.partner.countryName,
-            countyCode: inv.partner.countyCode,
-            countyName: inv.partner.countyName,
-            cityName: inv.partner.cityName,
-            addressDetails: inv.partner.addressDetails,
-        },
+        partner: toPartnerBody(inv.partner),
         invoiceDetails,
     };
 }

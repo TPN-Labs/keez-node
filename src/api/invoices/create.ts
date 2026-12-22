@@ -7,6 +7,7 @@ import { HTTP_REQUEST_TIMEOUT_MS, DEFAULT_INVOICE_QUANTITY } from '@/config/cons
 import { MeasureUnit } from '@/config/measureUnit';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getCurrentDateNumber } from '@/helpers/currentDate';
+import { toPartnerBody } from '@/api/invoices/partnerMapper';
 import { buildV1CurrencyFields } from '@/helpers/invoiceCurrency';
 import { safeStringify } from '@/helpers/safeStringify';
 
@@ -47,17 +48,7 @@ function buildV1Body(inv: InvoiceRequest) {
         exciseAmount: exciseAmount,
         ...currencyFields.header,
         paymentTypeId: inv.paymentType,
-        partner: {
-            isLegalPerson: inv.partner.isLegalPerson,
-            partnerName: inv.partner.partnerName,
-            identificationNumber: inv.partner.identificationNumber,
-            countryCode: inv.partner.countryCode,
-            countryName: inv.partner.countryName,
-            countyCode: inv.partner.countyCode,
-            countyName: inv.partner.countyName,
-            cityName: inv.partner.cityName,
-            addressDetails: inv.partner.addressDetails,
-        },
+        partner: toPartnerBody(inv.partner),
         invoiceDetails: [
             {
                 itemExternalId: inv.itemId,

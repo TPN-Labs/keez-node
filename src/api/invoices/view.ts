@@ -1,4 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
+import { toPartnerResponse } from '@/api/invoices/partnerMapper';
+import { Partner } from '@/dto/createInvoiceRequest';
 import { InvoiceResponse, Item } from '@/dto/invoiceResponse';
 import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
@@ -66,17 +68,7 @@ interface ApiInvoiceResponse {
     number: number;
     originalNetAmount: number;
     originalVatAmount: number;
-    partner: {
-        addressDetails: string;
-        cityName: string;
-        countryCode: string;
-        countryName: string;
-        countyCode: string;
-        countyName: string;
-        identificationNumber: string;
-        isLegalPerson: boolean;
-        partnerName: string;
-    };
+    partner: Partner;
     invoiceDetails: ApiInvoiceItem[];
     paymentTypeId: number;
     referenceCurrencyCode: string;
@@ -150,17 +142,7 @@ export async function apiGetInvoiceByExternalId(params: ViewInvoiceParams): Prom
             number: responseObject.number,
             originalNetAmount: responseObject.originalNetAmount,
             originalVatAmount: responseObject.originalVatAmount,
-            partner: {
-                addressDetails: responseObject.partner.addressDetails,
-                cityName: responseObject.partner.cityName,
-                countryCode: responseObject.partner.countryCode,
-                countryName: responseObject.partner.countryName,
-                countyCode: responseObject.partner.countyCode,
-                countyName: responseObject.partner.countyName,
-                identificationNumber: responseObject.partner.identificationNumber,
-                isLegalPerson: responseObject.partner.isLegalPerson,
-                partnerName: responseObject.partner.partnerName,
-            },
+            partner: toPartnerResponse(responseObject.partner),
             items: allItems,
             paymentTypeId: responseObject.paymentTypeId,
             referenceCurrencyCode: responseObject.referenceCurrencyCode,
