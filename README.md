@@ -130,6 +130,8 @@ await keezApi.items.create(item);
 
 ### PaymentType Enum
 
+IDs follow the [Keez payment type nomenclature](https://app.keez.ro/help/api/data_payment_type.html).
+
 | Value | Name | Description |
 |-------|------|-------------|
 | `1` | `CASH` | Cash payment with fiscal receipt |
@@ -137,7 +139,7 @@ await keezApi.items.create(item);
 | `3` | `BANK_TRANSFER` | Invoice paid via bank transfer |
 | `4` | `CASH_RECEIPT` | Cash payment with receipt |
 | `5` | `CASH_ON_DELIVERY` | Cash on delivery |
-| `6` | `CARD_ONLINE` | Online card payment |
+| `6` | `CARD_ONLINE` | Payment processor (PayU, Netopia, euplatesc) |
 | `7` | `CARD_PLATFORMS` | Payment via distribution platforms (e.g., Emag) |
 | `8` | `HOLIDAY_VOUCHER_CARD` | Holiday voucher payment (card) |
 | `9` | `HOLIDAY_VOUCHER_TICKET` | Holiday voucher payment (ticket) |
