@@ -10,7 +10,7 @@ import { getCurrentDateNumber } from '@/helpers/currentDate';
 import { toPartnerBody } from '@/api/invoices/partnerMapper';
 import { buildV1CurrencyFields } from '@/helpers/invoiceCurrency';
 import { getErrorMessage, getValidationErrorMessage } from '@/helpers/errorMessage';
-import { encodeClientEid } from '@/helpers/encodePathId';
+import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 
 interface CreateInvoiceParams {
     readonly baseDomain: string;
@@ -28,9 +28,13 @@ function isV2Invoice(invoice: InvoiceRequest | InvoiceRequestV2): invoice is Inv
 
 function buildV2CreateBody(invoice: InvoiceRequestV2) {
     const { externalId } = invoice;
-    // The caller expects a known ID. Without one, repeating the call could create a second invoice.
-    if (externalId != null && !String(externalId).trim()) {
-        throw new KeezError('Invalid invoice: externalId must not be blank. Leave it out to let Keez generate one');
+    if (externalId != null) {
+        // The caller expects a known ID. Without one, repeating the call could create a second invoice.
+        if (!String(externalId).trim()) {
+            throw new KeezError('Invalid invoice: externalId must not be blank. Leave it out to let Keez generate one');
+        }
+        // Every other invoice method puts the ID in a URL, so reject here an ID that they could not use.
+        encodePathId(externalId, 'externalId');
     }
     return { externalId: externalId ?? undefined, ...buildV2Body(invoice) };
 }

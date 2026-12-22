@@ -136,4 +136,16 @@ describe('externalId of a v2 invoice', () => {
         await expect(apiCreateInvoice({ ...params, invoice: invoice({ externalId }) })).rejects.toThrow('externalId');
         expect(scope.isDone()).toBe(false);
     });
+
+    test.each(['ORD/42', 'ORD\\42', '.', '..', 42 as unknown as string])(
+        'should be rejected on create when no other method could use it (%j)',
+        async externalId => {
+            const scope = nock(STAGING_DOMAIN).post(INVOICES_PATH).reply(201, { externalId });
+
+            await expect(apiCreateInvoice({ ...params, invoice: invoice({ externalId }) })).rejects.toThrow(
+                'externalId'
+            );
+            expect(scope.isDone()).toBe(false);
+        }
+    );
 });

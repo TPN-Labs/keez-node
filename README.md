@@ -281,7 +281,8 @@ Both contain every field Keez returns, including fields the types do not declare
 - The lines of a single invoice are in `items`, as in `InvoiceRequestV2`. Keez calls them `invoiceDetails`.
 - Plain amounts are in RON, except on EUR-only invoices. On other foreign currency invoices, `getInvoiceByExternalId` also returns the `*Currency` amounts, on the invoice and on each line. `getAllInvoices` never returns them.
 - `isStorno` is only on list rows: `true` on storno invoices, `false` or missing on others.
-- To pass a fetched invoice to `updateInvoice`, copy `paymentTypeId` to `paymentType`, `comments` to `notes` and each `itemDescription` to `description`.
+- To pass a fetched invoice to `updateInvoice`, copy `paymentTypeId` to `paymentType`, `comments` to `notes` and each `itemDescription` to `description`. Remove `number`: Keez documents leaving it out once the series has an invoice, and it has not been confirmed that an update accepts the current one.
+- Set `storno` and `supplierLocation` again on every `updateInvoice` call. An update sends the whole invoice, but Keez has not been seen to return these fields, so a fetched storno invoice would lose its reference to the reversed one.
 - To create a new invoice from a fetched one, remove its `number`, which is now sent to Keez. Otherwise the copy asks for a number that is already in use.
 
 > **Type changes after 1.4.1:** fields that Keez can leave out are now optional: `referenceCurrencyCode`, `exciseAmount` and the discount fields; `countyCode` and `addressDetails` on `Partner`, also in requests, where Keez only requires them for some partners; `itemDescription`, `unVatCategory` and `unVatExemptionReason` on the lines. They could already be `undefined` before.
@@ -411,7 +412,7 @@ For a global discount, Keez requires every line to carry the same discount setti
 
 #### Choosing the invoice ID
 
-After a timeout or a network error on `createInvoice`, you cannot tell whether Keez created the invoice. Set `externalId` to an identifier that is unique per invoice, such as your order ID, and you can look it up with `getInvoiceByExternalId`, or repeat the call with the same `externalId`. Keez documents that it checks on creation whether the invoice already exists, but not how it answers a repeated ID, so the repeated call may throw even though the first one succeeded. A blank `externalId` throws a `KeezError`.
+After a timeout or a network error on `createInvoice`, you cannot tell whether Keez created the invoice. Set `externalId` to an identifier that is unique per invoice, such as your order ID, and you can look it up with `getInvoiceByExternalId`, or repeat the call with the same `externalId`. Keez documents that it checks on creation whether the invoice already exists, but not how it answers a repeated ID, so the repeated call may throw even though the first one succeeded. A `KeezError` is thrown when `externalId` is blank, is `.` or `..`, or contains a slash or backslash (e.g. `ORD/42`), because the other invoice methods could not use such an ID.
 
 #### Storno invoices
 
