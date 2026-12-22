@@ -1,5 +1,5 @@
 import { PaymentType } from '@/config/paymentType';
-import { Partner } from '@/dto/createInvoiceRequest';
+import { Partner, PartnerReference } from '@/dto/createInvoiceRequest';
 
 export interface InvoiceLineItem {
     readonly itemExternalId: string;
@@ -43,7 +43,7 @@ export interface InvoiceRequestV2 {
     readonly dueDate: number;
     readonly currencyCode: string;
     readonly paymentType: PaymentType;
-    readonly partner: Partner;
+    readonly partner: Partner | PartnerReference;
     readonly items: InvoiceLineItem[];
     readonly vatOnCollection?: boolean;
     /**

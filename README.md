@@ -206,6 +206,9 @@ import {
     InvoiceRequestV2,
     InvoiceLineItem,
     Partner,
+    LegalPartner,
+    NaturalPartner,
+    PartnerReference,
     CreateItemRequest,
     UpdateItemRequest,
     PatchItemRequest,
@@ -329,7 +332,7 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | `currencyCode` | `string` | Yes | Currency code (e.g., 'RON') |
 | `unitPrice` | `number` | Yes | Unit price |
 | `paymentType` | `PaymentType` | Yes | Payment type |
-| `partner` | `Partner` | Yes | Partner/client details |
+| `partner` | `Partner \| PartnerReference` | Yes | Partner/client details |
 | `itemId` | `string` | Yes | Item external ID |
 | `vatPercent` | `number` | Yes | VAT percentage |
 | `originalNetAmount` | `number` | Yes | Original net amount |
@@ -361,7 +364,7 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | `dueDate` | `number` | Yes | Due date (YYYYMMDD) |
 | `currencyCode` | `string` | Yes | Currency code (e.g., 'RON') |
 | `paymentType` | `PaymentType` | Yes | Payment type |
-| `partner` | `Partner` | Yes | Partner/client details |
+| `partner` | `Partner \| PartnerReference` | Yes | Partner/client details |
 | `items` | `InvoiceLineItem[]` | Yes | Invoice line items |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
 | `referenceCurrencyCode` | `string` | No | Currency the invoice is priced in. Required for RON invoices priced in a foreign currency, and for EUR-only invoices, where it equals `currencyCode`. See [Foreign currency invoices](#foreign-currency-invoices) |
@@ -418,17 +421,62 @@ For a global discount, Keez requires every line to carry the same discount setti
 
 ### Partner
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `partnerName` | `string` | Partner/client name |
-| `isLegalPerson` | `boolean` | Is legal entity |
-| `identificationNumber` | `string` | ID number (CNP/CUI) |
-| `countryCode` | `string` | Country code (e.g., 'RO') |
-| `countryName` | `string` | Country name |
-| `countyCode` | `string` | County code (e.g., 'RO.B') |
-| `countyName` | `string` | County name |
-| `cityName` | `string` | City name |
-| `addressDetails` | `string` | Full address |
+`Partner` is either a `LegalPartner` or a `NaturalPartner`, depending on `isLegalPerson`.
+
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| `isLegalPerson` | `boolean` | Yes | `true` for a company, `false` for a natural person |
+| `partnerName` | `string` | Yes | Partner/client name |
+| `identificationNumber` | `string` | Companies only | CNP for a natural person. For a Romanian company, the numeric CUI without `RO`. For a foreign company, the number including its country code (e.g., 'FR12345678901'), which Keez rejects without it |
+| `taxAttribute` | `string` | No | Companies only. VAT status or country of the company, see below |
+| `registrationNumber` | `string` | No | Companies only. Trade register number (e.g., 'J20/1234/2022') |
+| `externalId` | `string` | No | Identifier of a partner that already exists in Keez |
+| `countryCode` | `string` | Yes | Country code (e.g., 'RO') |
+| `countryName` | `string` | Yes | Country name |
+| `countyCode` | `string` | Yes | County code (e.g., 'RO-B') |
+| `countyName` | `string` | Yes | County name |
+| `cityName` | `string` | Yes | City name. For Bucharest, a sector (e.g., 'Sector 1') |
+| `addressDetails` | `string` | Yes | Full address |
+
+Keez builds the fiscal code of a Romanian company as `taxAttribute` + `identificationNumber`, e.g. `RO` + `12345678`:
+
+| Company | `taxAttribute` |
+|---------|----------------|
+| Romanian, VAT payer | `'RO'` |
+| Romanian, not a VAT payer | Leave out |
+| Foreign, registered for VAT in the European Union | `'EU'` |
+| Other foreign | Country code, e.g. `'FR'` |
+
+```ts
+const partner: Partner = {
+    isLegalPerson: true,
+    partnerName: 'COMPANIE TEST',
+    taxAttribute: 'RO',
+    identificationNumber: '12345678',
+    registrationNumber: 'J20/1234/2022',
+    countryCode: 'RO',
+    countryName: 'Romania',
+    countyCode: 'RO-B',
+    countyName: 'Bucuresti',
+    cityName: 'Sector 1',
+    addressDetails: 'str. Ion Ionescu 60',
+};
+```
+
+A partner that already exists in Keez can be referenced by its identifier alone: `partner: { externalId: 'KEEZ_PARTNER_ID' }`.
+Keez rejects the invoice if it does not know the identifier. The API does not return partner identifiers.
+
+When ANAF knows the CUI, Keez uses the company details registered there instead of the ones sent, including `taxAttribute`.
+
+#### Upgrading from 1.4.1 or earlier
+
+- `identificationNumber` can be `undefined` for a natural person, also on `invoice.partner` in responses. Check
+  `isLegalPerson` first to get a `string`.
+- `Partner` is now a union type, so an interface can no longer extend it. Extend `LegalPartner` or `NaturalPartner`.
+- The `partner` of an invoice request can also be a `PartnerReference`, which only has an `externalId`.
+- `externalId`, `taxAttribute` and `registrationNumber` are now sent to Keez if the `partner` object has them; they used
+  to be dropped. Remove an `externalId` that is not a Keez identifier, such as your own customer ID, or Keez rejects the
+  invoice.
 
 ### Error Classes
 
@@ -463,11 +511,10 @@ const invoiceId = await keezApi.createInvoice({
         partnerName: 'John Doe',
         countryCode: 'RO',
         countryName: 'Romania',
-        countyCode: 'RO.B',
+        countyCode: 'RO-B',
         countyName: 'Bucuresti',
-        cityName: 'Bucharest',
+        cityName: 'Sector 1',
         addressDetails: 'Str. Comerciala nr. 4',
-        identificationNumber: '1234',
     },
     items: [
         {
@@ -566,11 +613,10 @@ const invoiceId = await keezApi.createInvoice({
         partnerName: 'John Doe',
         countryCode: 'RO',
         countryName: 'Romania',
-        countyCode: 'RO.B',
+        countyCode: 'RO-B',
         countyName: 'Bucuresti',
-        cityName: 'Bucharest',
+        cityName: 'Sector 1',
         addressDetails: 'Str. Comerciala nr. 4',
-        identificationNumber: '1234',
     },
     paymentType: PaymentType.BANK_TRANSFER,
 });
