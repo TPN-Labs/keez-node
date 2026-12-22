@@ -14,7 +14,7 @@ import { apiSubmitEfactura } from './api/invoices/submitEfactura';
 import { apiCancelInvoice } from './api/invoices/cancel';
 import { apiDownloadInvoicePdf } from './api/invoices/downloadPdf';
 import { AuthResponse } from './dto/authResponse';
-import { InvoiceFilterParams, InvoiceRequestV2, SendInvoiceEmailParams } from './dto/invoices';
+import { InvoiceFilterParams, InvoicePdfFile, InvoiceRequestV2, SendInvoiceEmailParams } from './dto/invoices';
 import {
     apiGetAllItems,
     apiGetItemById,
@@ -324,6 +324,12 @@ export class KeezApi {
     }
 
     public async downloadInvoicePdf(invoiceId: string, options?: KeezRequestOptions): Promise<Buffer> {
+        const { data } = await this.downloadInvoicePdfFile(invoiceId, options);
+        return data;
+    }
+
+    /** Download an invoice as PDF, together with the file name and content type sent by Keez. */
+    public async downloadInvoicePdfFile(invoiceId: string, options?: KeezRequestOptions): Promise<InvoicePdfFile> {
         return this.request(
             commonParams =>
                 apiDownloadInvoicePdf({
@@ -485,6 +491,11 @@ class InvoiceClient {
 
     async downloadPdf(invoiceId: string, options?: KeezRequestOptions): Promise<Buffer> {
         return this.api.downloadInvoicePdf(invoiceId, options);
+    }
+
+    /** Download an invoice as PDF, together with the file name and content type sent by Keez. */
+    async downloadPdfFile(invoiceId: string, options?: KeezRequestOptions): Promise<InvoicePdfFile> {
+        return this.api.downloadInvoicePdfFile(invoiceId, options);
     }
 }
 

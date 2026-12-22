@@ -186,7 +186,7 @@ describe('Keez API Invoices Extended', () => {
 
     describe('downloadInvoicePdf', () => {
         it('should download invoice PDF', async () => {
-            const pdfBuffer = Buffer.from('PDF content');
+            const pdfBuffer = Buffer.from('%PDF-1.7 content');
 
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices/inv-123/pdf`)
@@ -194,13 +194,14 @@ describe('Keez API Invoices Extended', () => {
 
             const result = await keezApi.downloadInvoicePdf('inv-123');
             expect(result).toBeInstanceOf(Buffer);
+            expect(result).toEqual(pdfBuffer);
         });
     });
 
     it('should encode reserved characters in invoice IDs', async () => {
         const path = `/api/v1.0/public-api/${clientEid}/invoices/INV%231%3F`;
-        nock(baseDomain).get(`${path}/pdf`).reply(200, 'pdf');
+        nock(baseDomain).get(`${path}/pdf`).reply(200, '%PDF-1.7');
 
-        await expect(keezApi.downloadInvoicePdf('INV#1?')).resolves.toEqual(Buffer.from('pdf'));
+        await expect(keezApi.downloadInvoicePdf('INV#1?')).resolves.toEqual(Buffer.from('%PDF-1.7'));
     });
 });
