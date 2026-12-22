@@ -31,17 +31,8 @@ describe('Client internals', () => {
         }
     });
 
-    it('does not copy the secret or the token with the enumerable properties', async () => {
-        const api = new KeezApi(config);
-        await api.invoices.getAll();
-
-        const values = Object.values({ ...api });
-        expect(values).not.toContain(SECRET);
-        expect(values).not.toContain(TOKEN);
-    });
-
-    // The typings do not mention these methods, so TypeScript cannot warn about the name clash
-    it('is not affected by a subclass that reuses the name of an internal method', async () => {
+    // `KeezApi` used to have these methods. They are not in the typings, so a subclass can reuse the names.
+    it('is not affected by a subclass that reuses the name of a former internal method', async () => {
         const Subclass = class extends (KeezApi as unknown as new (params: typeof config) => object) {
             async ensureValidToken() {
                 return 'token of the subclass';

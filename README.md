@@ -125,8 +125,8 @@ await keezApi.items.create(item);
 The flat methods, such as `keezApi.getAllInvoices()`, do the same but are deprecated. They keep working; the tables below
 show the replacement of each one.
 
-> **Type changes after 1.4.1:** the internal methods `ensureValidToken` and `getCommonParams` are now private and no longer
-> in the typings. The sub-client types are exported as `InvoiceClient`, `ItemClient` and `NomenclatureClient`.
+> **Type changes after 1.4.1:** the internal methods `ensureValidToken` and `getCommonParams` are removed from
+> `KeezApi`. The sub-client types are exported as `InvoiceClient`, `ItemClient` and `NomenclatureClient`.
 
 ### Invoice Methods
 
@@ -643,6 +643,7 @@ Invalid input throws a `KeezValidationError` without making any HTTP request, ex
   - a new natural person has no `addressDetails`, which Keez requires even with a CNP
   - `discountPercent` of a `'Percent'` discount is missing, or is 100 or more
   - `discountNetValue` of a line is not below its `originalNetAmount`: Keez also rejects a full discount
+  - an amount of a v1 invoice is not a number, e.g. `'482,00'`
   - a line does not have the `discountType` of a global discount, or the `discountPercent` of a `'Percent'` one
   - the exchange rate or a currency amount is missing, see [Foreign currency invoices](#foreign-currency-invoices)
 

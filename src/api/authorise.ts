@@ -1,23 +1,20 @@
-import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { AuthResponse } from '@/dto/authResponse';
 import { KeezAuthError } from '@/errors/KeezError';
 import { MILLISECONDS_IN_SECOND, TOKEN_EXPIRY_BUFFER_MS, TOKEN_EXPIRY_BUFFER_RATIO } from '@/config/constants';
-import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage } from '@/helpers/errorMessage';
-import { RetryableRequestConfig } from '@/http/createHttpClient';
+import { toAuthError } from '@/helpers/apiError';
+import { KeezLogger } from '@/helpers/keezLogger';
+import { ApiResponse, HttpClient, sendRequest } from '@/http/sendRequest';
 
 interface GenerateTokenParams {
     readonly baseDomain: string;
     readonly appId: string;
     readonly apiSecret: string;
-    readonly httpClient?: AxiosInstance;
-    readonly logger?: KeezLogger;
+    readonly httpClient: HttpClient;
+    readonly logger: KeezLogger;
 }
 
 export async function apiGenerateToken(params: GenerateTokenParams): Promise<AuthResponse> {
-    const log = params.logger ?? noopLogger;
-    const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/idp/connect/token`;
+    const { httpClient, logger } = params;
     const formData = new URLSearchParams({
         client_id: `app${params.appId}`,
         client_secret: params.apiSecret,
@@ -25,34 +22,28 @@ export async function apiGenerateToken(params: GenerateTokenParams): Promise<Aut
         scope: 'public-api',
     });
 
-    const config: RetryableRequestConfig = {
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        // Asking for a token twice has no side effects, unlike the other POST requests
-        retryAlways: true,
-    };
-
     // The lifetime starts when Keez issues the token, so a slow response or a retry must not extend it
     const requestedAt = Date.now();
-    // Without `httpClient`, an interceptor of the application on the global axios instance can swallow the response
-    let response: AxiosResponse<unknown> | undefined;
-    try {
-        response = await client.post(url, formData.toString(), config);
-    } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getErrorMessage(error);
-            log.error(`Error encountered while authenticating: ${errorMessage}`);
-            throw new KeezAuthError(`Authentication failed: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezAuthError(`Authentication failed: ${getErrorMessage(error)}`, undefined, error);
-    }
-
-    return parseTokenResponse(response, requestedAt, log);
+    const response = await sendRequest<unknown>(
+        httpClient,
+        {
+            method: 'post',
+            url: `${params.baseDomain}/idp/connect/token`,
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            data: formData.toString(),
+            // Asking for a token twice has no side effects, unlike the other POST requests
+            retryAlways: true,
+        },
+        error => toAuthError(error, logger)
+    );
+    return parseTokenResponse(response, requestedAt, logger);
 }
 
+/** An interceptor can swallow a failed response, which leaves none. */
 function parseTokenResponse(
-    response: AxiosResponse<unknown> | undefined,
+    response: ApiResponse<unknown> | undefined,
     requestedAt: number,
     log: KeezLogger
 ): AuthResponse {

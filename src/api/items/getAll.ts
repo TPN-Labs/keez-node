@@ -1,80 +1,32 @@
-import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { AllItemsResponse, ItemFilterParams, ItemResponse } from '@/dto/items';
-import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { toApiError } from '@/helpers/apiError';
-import { toUnexpectedResponseError } from '@/helpers/errorMessage';
 import { buildListQuery } from '@/helpers/buildListQuery';
-import { encodeClientEid } from '@/helpers/encodePathId';
+import { findListProblem } from '@/helpers/findListProblem';
+import { SendRequest } from '@/http/keezTransport';
 import { toItemResponse } from './itemMapper';
 
-interface GetAllItemsParams {
-    readonly baseDomain: string;
-    readonly appId: string;
-    readonly appClientId: string;
-    readonly bearerToken: string;
-    readonly filterParams?: ItemFilterParams;
-    readonly httpClient?: AxiosInstance;
-    readonly signal?: AbortSignal;
-    readonly logger?: KeezLogger;
-}
-
-export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItemsResponse> {
-    const log = params.logger ?? noopLogger;
-    const client = params.httpClient ?? axios;
-    let url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/items`;
-
-    const { filterParams } = params;
-    if (filterParams) {
-        const { name, code, categoryExternalId, currencyCode, isActive } = filterParams;
-        url += buildListQuery(
-            filterParams,
+export async function apiGetAllItems(send: SendRequest, filterParams?: ItemFilterParams): Promise<AllItemsResponse> {
+    const { name, code, categoryExternalId, currencyCode, isActive, offset, count } = filterParams ?? {};
+    const response = await send<ItemResponse[]>({
+        method: 'get',
+        path: ['items'],
+        query: buildListQuery(
+            filterParams ?? {},
             Object.entries({ name, code, categoryExternalId, currencyCode, isActive }).map(([property, value]) => ({
                 option: property,
                 target: `${property}[eq]`,
                 value,
             }))
-        );
-    }
+        ),
+        operation: 'items.getAll',
+        failure: 'Failed to get all items',
+        logPrefix: 'Error getting all items',
+        // Unlike invoices, items come as a bare array without any paging details
+        findProblem: ({ data }) => findListProblem(data, 'an item list'),
+    });
 
-    let response: AxiosResponse<ItemResponse[]>;
-    try {
-        response = await client.get<ItemResponse[]>(url, {
-            headers: {
-                Authorization: `Bearer ${params.bearerToken}`,
-            },
-            signal: params.signal,
-        });
-    } catch (error) {
-        throw toApiError(error, {
-            operation: 'items.getAll',
-            failure: 'Failed to get all items',
-            logPrefix: 'Error getting all items',
-            log,
-        });
-    }
-
-    // Unlike invoices, items come as a bare array without any paging details
-    if (!Array.isArray(response.data)) {
-        throw toUnexpectedResponseError(
-            'items.getAll',
-            'Failed to get all items',
-            'an item list that is not an array',
-            response,
-            log
-        );
-    }
-    if (response.data.some(item => !item || typeof item !== 'object')) {
-        throw toUnexpectedResponseError(
-            'items.getAll',
-            'Failed to get all items',
-            'an item list with an entry that is not an object',
-            response,
-            log
-        );
-    }
     const data = response.data.map(toItemResponse);
-    const first = filterParams?.offset ?? 0;
-    const isPaginated = filterParams?.offset != null || filterParams?.count != null;
+    const first = offset ?? 0;
+    const isPaginated = offset != null || count != null;
 
     return {
         first,

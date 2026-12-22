@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { KeezApiError, KeezApiErrorFields, KeezErrorDetail, KeezNetworkError } from '@/errors/KeezError';
+import { KeezApiError, KeezApiErrorFields, KeezAuthError, KeezErrorDetail, KeezNetworkError } from '@/errors/KeezError';
 import { decodeBody } from '@/helpers/decodeBody';
 import { getErrorMessage } from '@/helpers/errorMessage';
 import { KeezLogger } from '@/helpers/keezLogger';
@@ -40,6 +40,17 @@ export function toApiError(error: unknown, context: ApiErrorContext): KeezApiErr
         responseBody,
         ...parseErrorBody(responseBody),
     });
+}
+
+/** Builds the error to throw for anything caught while requesting a token. */
+export function toAuthError(error: unknown, log: KeezLogger): KeezAuthError {
+    const errorMessage = getErrorMessage(error);
+    const message = `Authentication failed: ${errorMessage}`;
+    if (!axios.isAxiosError(error)) {
+        return new KeezAuthError(message, undefined, error);
+    }
+    log.error(`Error encountered while authenticating: ${errorMessage}`);
+    return new KeezAuthError(message, error.response?.status, error);
 }
 
 function isSuccessful(status: number): boolean {
