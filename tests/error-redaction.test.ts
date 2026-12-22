@@ -2,6 +2,7 @@ import { inspect } from 'util';
 import axios from 'axios';
 import nock from 'nock';
 import { KeezApi } from '@/keezApi';
+import { apiGenerateToken } from '@/api/authorise';
 import { ItemCategory } from '@/config/itemCategory';
 import { MeasureUnit } from '@/config/measureUnit';
 import { PaymentType } from '@/config/paymentType';
@@ -180,7 +181,10 @@ describe('Credentials in thrown errors', () => {
                 try {
                     nock(BASE_DOMAIN).post(TOKEN_PATH).reply(400, { error: 'invalid_client' });
 
-                    const error = await catchError(keezApi.getAllInvoices());
+                    // Without `httpClient` the request goes through the global axios instance
+                    const error = await catchError(
+                        apiGenerateToken({ baseDomain: BASE_DOMAIN, appId: 'test-app-id', apiSecret: SECRET })
+                    );
 
                     expect(error).toBeInstanceOf(KeezAuthError);
                     expect(error.message).toContain('wrapped');
