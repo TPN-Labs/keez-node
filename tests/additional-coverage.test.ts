@@ -1,5 +1,5 @@
 import nock from 'nock';
-import recordedInvoice from './fixtures/invoice-ron.json';
+import recordedInvoice from './fixtures/staging/invoice-ron.json';
 import axios, { AxiosError, AxiosInstance } from 'axios';
 import { KeezApi } from '@/keezApi';
 import { apiGenerateToken } from '@/api/authorise';
@@ -56,8 +56,8 @@ describe('Additional Coverage Tests', () => {
                 .reply(200, recordedInvoice);
 
             const result = await keezApi.getInvoiceByExternalId('inv-123');
-            expect(result.grossAmount).toBe(1210);
-            expect(result.partner.partnerName).toBe('TEST PARTNER SRL');
+            expect(result.grossAmount).toBe(121);
+            expect(result.items[0].itemName).toBe('Contract test service');
         });
     });
 

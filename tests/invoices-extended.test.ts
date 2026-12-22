@@ -1,5 +1,5 @@
 import nock from 'nock';
-import recordedList from './fixtures/invoice-list.json';
+import recordedList from './fixtures/staging/invoice-list.json';
 import { KeezApi } from '@/keezApi';
 import { PaymentType } from '@/config/paymentType';
 
@@ -35,12 +35,10 @@ describe('Keez API Invoices Extended', () => {
 
     describe('getAllInvoices with filters', () => {
         it('should fetch invoices with status filter', async () => {
-            const mockInvoices = { ...recordedList, recordsCount: 1, data: [recordedList.data[0]] };
-
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices`)
                 .query({ filter: 'status:Valid' })
-                .reply(200, mockInvoices);
+                .reply(200, recordedList);
 
             const result = await keezApi.getAllInvoices({ status: 'Valid' });
             expect(result.data).toHaveLength(1);

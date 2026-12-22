@@ -1,0 +1,51 @@
+{
+    "currencyCode": "RON",
+    "documentDate": 20261222,
+    "dueDate": 20261222,
+    "exchangeRate": 1,
+    "exciseAmount": 0,
+    "exciseAmountLocal": 0,
+    "grossAmount": 121,
+    "invoiceDetails": [
+        {
+            "exciseAmount": 0,
+            "grossAmount": 121,
+            "itemCode": "CT_SERVICE",
+            "itemExternalId": "ITEM_EXTERNAL_ID",
+            "itemName": "Contract test service",
+            "measureUnitId": 1,
+            "netAmount": 100,
+            "originalNetAmount": 100,
+            "originalVatAmount": 21,
+            "quantity": 2,
+            "unMeasureUnit": "H87",
+            "unitPrice": 50,
+            "vatAmount": 21,
+            "vatPercent": 21
+        }
+    ],
+    "netAmount": 100,
+    "number": 1,
+    "originalNetAmount": 100,
+    "originalVatAmount": 21,
+    "partner": {
+        "addressDetails": "<addressDetails>",
+        "cityName": "<cityName>",
+        "countryCode": "<countryCode>",
+        "countryName": "<countryName>",
+        "countyCode": "<countyCode>",
+        "countyName": "<countyName>",
+        "identificationNumber": "37888790",
+        "isLegalPerson": true,
+        "partnerName": "<partnerName>",
+        "registrationNumber": "<registrationNumber>",
+        "taxAttribute": "<taxAttribute>"
+    },
+    "paymentTypeId": 3,
+    "referenceCurrencyCode": "RON",
+    "remainingAmount": 121,
+    "series": "SERIE",
+    "status": "Draft",
+    "vatAmount": 21,
+    "vatOnCollection": false
+}

@@ -18,15 +18,21 @@ describe('Invoices on Keez staging', () => {
     const openInvoices = new Set<string>();
     let itemId = '';
 
-    // Each invoice has its own series: Keez only deletes the last invoice of a series
-    const seriesOf = (suffix: string) => `CT${runId}${suffix}`;
+    // Each invoice has its own series: Keez only deletes the last invoice of a series. Keez allows 10 characters.
+    const seriesOf = (suffix: string) => `C${runId}${suffix}`;
 
     function docsRequest(example: string, series: string, changes: Partial<InvoiceRequestV2> = {}) {
         const body = readDocsExample(example);
         // Keez refuses to validate an invoice in a closed fiscal month, so the date cannot be fixed
         const today = getCurrentDateNumber();
+        // Keez rejects an invoice without countryCode, although some of its examples leave it out
+        const partner = { ...(body.partner as object), countryCode: 'RO' };
         return toInvoiceRequest(
-            { ...body, invoiceDetails: body.invoiceDetails.map(line => ({ ...line, itemExternalId: itemId })) },
+            {
+                ...body,
+                partner,
+                invoiceDetails: body.invoiceDetails.map(line => ({ ...line, itemExternalId: itemId })),
+            },
             { series, documentDate: today, dueDate: today, ...changes }
         );
     }
