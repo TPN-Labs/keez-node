@@ -1,8 +1,8 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { AllItemsResponse, ItemFilterParams, ItemResponse } from '@/dto/items';
-import { KeezApiError } from '@/errors/KeezError';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage, toUnexpectedResponseError } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
+import { toUnexpectedResponseError } from '@/helpers/errorMessage';
 import { buildListQuery } from '@/helpers/buildListQuery';
 import { encodeClientEid } from '@/helpers/encodePathId';
 import { toItemResponse } from './itemMapper';
@@ -45,20 +45,27 @@ export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItem
             signal: params.signal,
         });
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getErrorMessage(error);
-            log.error(`Error getting all items: ${errorMessage}`);
-            throw new KeezApiError(`Failed to get all items: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezApiError(`Failed to get all items: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'items.getAll',
+            failure: 'Failed to get all items',
+            logPrefix: 'Error getting all items',
+            log,
+        });
     }
 
     // Unlike invoices, items come as a bare array without any paging details
     if (!Array.isArray(response.data)) {
-        throw toUnexpectedResponseError('Failed to get all items', 'an item list that is not an array', response, log);
+        throw toUnexpectedResponseError(
+            'items.getAll',
+            'Failed to get all items',
+            'an item list that is not an array',
+            response,
+            log
+        );
     }
     if (response.data.some(item => !item || typeof item !== 'object')) {
         throw toUnexpectedResponseError(
+            'items.getAll',
             'Failed to get all items',
             'an item list with an entry that is not an object',
             response,

@@ -2,7 +2,7 @@ import axios, { AxiosInstance } from 'axios';
 import { CreateItemRequest } from '@/dto/items';
 import { KeezApiError } from '@/errors/KeezError';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 import { toItemBody } from './itemMapper';
 
@@ -34,11 +34,13 @@ export async function apiCreateItem(params: CreateItemParams): Promise<string> {
         const response = await client.post<CreateItemResponse>(url, toCreateBody(params.item), requestConfig(params));
         externalId = response.data?.externalId;
     } catch (error) {
-        throw toCreateError(params, error);
+        throw toCreateError(params, error, 'items.create');
     }
 
     if (!externalId) {
-        throw new KeezApiError('Keez accepted the item but did not return its external ID');
+        throw new KeezApiError('Keez accepted the item but did not return its external ID', undefined, undefined, {
+            operation: 'items.create',
+        });
     }
     return externalId;
 }
@@ -54,7 +56,7 @@ export async function apiCreateItemWithId(params: CreateItemWithIdParams): Promi
         await client.put(url, { ...toCreateBody(params.item), externalId }, requestConfig(params));
         return externalId;
     } catch (error) {
-        throw toCreateError(params, error);
+        throw toCreateError(params, error, 'items.createWithId');
     }
 }
 
@@ -72,12 +74,11 @@ function requestConfig(params: CreateItemParams) {
     };
 }
 
-function toCreateError(params: CreateItemParams, error: unknown): KeezApiError {
-    if (axios.isAxiosError(error)) {
-        const log = params.logger ?? noopLogger;
-        const errorMessage = getErrorMessage(error);
-        log.error(`Error creating item: ${errorMessage}`);
-        return new KeezApiError(`Failed to create item: ${errorMessage}`, error.response?.status, error);
-    }
-    return new KeezApiError(`Failed to create item: ${getErrorMessage(error)}`, undefined, error);
+function toCreateError(params: CreateItemParams, error: unknown, operation: string): KeezApiError {
+    return toApiError(error, {
+        operation,
+        failure: 'Failed to create item',
+        logPrefix: 'Error creating item',
+        log: params.logger ?? noopLogger,
+    });
 }

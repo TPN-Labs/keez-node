@@ -1,9 +1,8 @@
 import axios, { AxiosInstance } from 'axios';
-import { KeezApiError } from '@/errors/KeezError';
 import { SendInvoiceEmailParams } from '@/dto/invoices';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { buildRecipients } from '@/helpers/buildRecipients';
-import { getErrorMessage } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
 import { requireId } from '@/helpers/requireId';
 
 interface SendInvoiceParams {
@@ -45,11 +44,11 @@ export async function apiSendInvoice(params: SendInvoiceParams): Promise<string>
 
         return 'SENT';
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getErrorMessage(error);
-            log.error(`Error sending invoice email (id: ${params.invoiceId}): ${errorMessage}`);
-            throw new KeezApiError(`Failed to send invoice email: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezApiError(`Failed to send invoice email: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'invoices.sendEmail',
+            failure: 'Failed to send invoice email',
+            logPrefix: `Error sending invoice email (id: ${params.invoiceId})`,
+            log,
+        });
     }
 }

@@ -2,7 +2,6 @@ import axios, { AxiosInstance } from 'axios';
 import { InvoiceRequest } from '@/dto/createInvoiceRequest';
 import { InvoiceRequestV2 } from '@/dto/invoices';
 import { buildV2Body } from '@/api/invoices/buildV2Body';
-import { KeezApiError } from '@/errors/KeezError';
 import { DEFAULT_INVOICE_QUANTITY } from '@/config/constants';
 import { MeasureUnit } from '@/config/measureUnit';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
@@ -10,7 +9,8 @@ import { getCurrentDateNumber } from '@/helpers/currentDate';
 import { toPartnerBody } from '@/api/invoices/partnerMapper';
 import { buildV1CurrencyFields } from '@/helpers/invoiceCurrency';
 import { toDateNumber } from '@/helpers/invoiceDate';
-import { getErrorMessage, getValidationErrorMessage } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
+import { getValidationErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid } from '@/helpers/encodePathId';
 
 interface CreateInvoiceParams {
@@ -89,11 +89,12 @@ export async function apiCreateInvoice(params: CreateInvoiceParams): Promise<str
 
         return response.data.externalId;
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getValidationErrorMessage(error);
-            log.error(`Error creating invoice: ${errorMessage}`);
-            throw new KeezApiError(`Failed to create invoice: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezApiError(`Failed to create invoice: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'invoices.create',
+            failure: 'Failed to create invoice',
+            logPrefix: 'Error creating invoice',
+            log,
+            describe: getValidationErrorMessage,
+        });
     }
 }

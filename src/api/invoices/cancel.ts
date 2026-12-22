@@ -1,7 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
-import { KeezApiError } from '@/errors/KeezError';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
 import { encodeClientEid } from '@/helpers/encodePathId';
 import { requireId } from '@/helpers/requireId';
 
@@ -34,11 +33,11 @@ export async function apiCancelInvoice(params: CancelInvoiceParams): Promise<voi
             signal: params.signal,
         });
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getErrorMessage(error);
-            log.error(`Error canceling invoice (${params.invoiceId}): ${errorMessage}`);
-            throw new KeezApiError(`Failed to cancel invoice: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezApiError(`Failed to cancel invoice: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'invoices.cancel',
+            failure: 'Failed to cancel invoice',
+            logPrefix: `Error canceling invoice (${params.invoiceId})`,
+            log,
+        });
     }
 }

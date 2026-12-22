@@ -1,9 +1,9 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { InvoicePdfFile } from '@/dto/invoices';
-import { KeezApiError } from '@/errors/KeezError';
 import { DOWNLOAD_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { getErrorMessage, toUnexpectedResponseError } from '@/helpers/errorMessage';
+import { toApiError } from '@/helpers/apiError';
+import { toUnexpectedResponseError } from '@/helpers/errorMessage';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 import { parseFileName } from '@/helpers/parseFileName';
 
@@ -40,12 +40,12 @@ export async function apiDownloadInvoicePdf(params: DownloadPdfParams): Promise<
             signal: params.signal,
         });
     } catch (error) {
-        if (axios.isAxiosError(error)) {
-            const errorMessage = getErrorMessage(error);
-            log.error(`Error downloading invoice PDF (${params.invoiceId}): ${errorMessage}`);
-            throw new KeezApiError(`Failed to download invoice PDF: ${errorMessage}`, error.response?.status, error);
-        }
-        throw new KeezApiError(`Failed to download invoice PDF: ${getErrorMessage(error)}`, undefined, error);
+        throw toApiError(error, {
+            operation: 'invoices.downloadPdf',
+            failure: 'Failed to download invoice PDF',
+            logPrefix: `Error downloading invoice PDF (${params.invoiceId})`,
+            log,
+        });
     }
 
     const data = Buffer.from(response.data);
@@ -53,7 +53,13 @@ export async function apiDownloadInvoicePdf(params: DownloadPdfParams): Promise<
     // Either sign is enough, since a PDF can have a generic content type
     const isPdf = data.subarray(0, PDF_MARKER_RANGE).includes(PDF_MARKER) || PDF_CONTENT_TYPE.test(contentType ?? '');
     if (!data.length || !isPdf) {
-        throw toUnexpectedResponseError('Failed to download invoice PDF', 'a body that is not a PDF', response, log);
+        throw toUnexpectedResponseError(
+            'invoices.downloadPdf',
+            'Failed to download invoice PDF',
+            'a body that is not a PDF',
+            response,
+            log
+        );
     }
     return { fileName: parseFileName(response.headers['content-disposition']), contentType, data };
 }

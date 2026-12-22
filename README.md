@@ -111,7 +111,7 @@ controller.abort();
 await keezApi.getInvoiceByExternalId('INVOICE_ID', { signal: AbortSignal.timeout(10_000) });
 ```
 
-A canceled call throws a `KeezApiError` whose `originalError.code` is `'ERR_CANCELED'`. Canceling does not undo a request that was already sent: Keez may still apply it.
+A canceled call throws a `KeezApiError`, not a `KeezNetworkError`, whose `originalError.code` is `'ERR_CANCELED'`. Canceling does not undo a request that was already sent: Keez may still apply it.
 
 ## API Reference
 
@@ -275,6 +275,8 @@ import {
     KeezAuthError,
     KeezApiError,
     KeezValidationError,
+    KeezNetworkError,
+    KeezErrorDetail,
 } from 'keez-invoicing';
 ```
 
@@ -319,6 +321,8 @@ Both contain every field Keez returns, including fields the types do not declare
 - Plain amounts are in RON, except on EUR-only invoices. On other foreign currency invoices, `getInvoiceByExternalId` also returns the `*Currency` amounts, on the invoice and on each line. `getAllInvoices` never returns them.
 - `isStorno` is only on list rows: `true` on storno invoices, `false` or missing on others.
 - To pass a fetched invoice to `updateInvoice`, copy `paymentTypeId` to `paymentType`, `comments` to `notes` and each `itemDescription` to `description`.
+- Set `storno` again on every `updateInvoice` call for a storno invoice. Keez does not return it, and an update without it removes the reference to the reversed invoice.
+- To create a new invoice from a fetched one, remove its `number`, which is now sent to Keez. Otherwise the copy asks for a number that is already in use.
 
 > **Type changes after 1.4.1:** fields that Keez can leave out are now optional: `referenceCurrencyCode`, `exciseAmount` and the discount fields; `countyCode` and `addressDetails` on `Partner`, also in requests, where Keez only requires them for some partners; `itemDescription`, `unVatCategory` and `unVatExemptionReason` on the lines. They could already be `undefined` before.
 
@@ -421,6 +425,9 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | `paymentType` | `PaymentType` | Yes | Payment type |
 | `partner` | `Partner \| PartnerReference` | Yes | Partner/client details |
 | `items` | `InvoiceLineItem[]` | Yes | Invoice line items |
+| `number` | `number` | No | Defaults to the next number of the series, or to 1 in a new series. Set it to choose the first number of a new series, or to [avoid duplicate invoices](#avoiding-duplicate-invoices). An update without it keeps the current number |
+| `storno` | `InvoiceStorno` | No | The invoice that this one reverses, see [Storno invoices](#storno-invoices) |
+| `supplierLocation` | `boolean` | No | Whether the place of supply is in Romania |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
 | `referenceCurrencyCode` | `string` | No | Currency the invoice is priced in. Required for RON invoices priced in a foreign currency, and for EUR-only invoices, where it equals `currencyCode`. See [Foreign currency invoices](#foreign-currency-invoices) |
 | `exchangeRate` | `number` | No | Required for foreign currency invoices (`1` for EUR-only invoices), see [Foreign currency invoices](#foreign-currency-invoices) |
@@ -446,6 +453,42 @@ For a global discount, Keez requires every line to carry the same discount setti
 `InvoiceDate` is a `yyyyMMdd` number (`20260131`), a `'YYYY-MM-DD'` string or a `Date`. A `Date` is a moment in time, so
 it stands for the day it falls on in Romania, whatever the time zone of the host. Use a number or a string if you
 mean a calendar day.
+
+#### Avoiding duplicate invoices
+
+After a timeout or a network error on `createInvoice`, you cannot tell whether Keez created the invoice, and repeating the call can create a second one. Set `number` to prevent this: Keez rejects a number that is already used in the series, so a repeated call throws a `KeezApiError` instead of creating a duplicate. This also makes `retryNonIdempotentRequests` safe for invoices, although a retry can then throw even though the first attempt created the invoice. Find that invoice with `getAllInvoices({ series })` and its number.
+
+Keez accepts any unused number, including one that leaves a gap, and continues the series from the highest one. An `externalId` does not help: the Keez docs list it for invoices, but Keez ignores it and generates its own.
+
+#### Storno invoices
+
+Set `storno` to the series, number and date (YYYYMMDD) of the reversed invoice, and make the quantities and amounts negative. Unit prices stay positive.
+
+```ts
+await keezApi.createInvoice({
+    series: 'SERIE',
+    documentDate: 20260328,
+    dueDate: 20260328,
+    currencyCode: 'RON',
+    paymentType: PaymentType.BANK_TRANSFER,
+    storno: { series: 'SERIE', number: 10, date: 20240215 },
+    partner: { externalId: 'KEEZ_PARTNER_ID' },
+    items: [
+        {
+            itemExternalId: 'KEEZ_ITEM_ID',
+            measureUnitId: MeasureUnit.PIECE,
+            quantity: -2,
+            unitPrice: 50,
+            vatPercent: 21,
+            originalNetAmount: -100,
+            originalVatAmount: -21,
+            netAmount: -100,
+            vatAmount: -21,
+            grossAmount: -121,
+        },
+    ],
+});
+```
 
 ### InvoiceLineItem
 
@@ -547,6 +590,22 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 | `KeezValidationError` | Invalid input, rejected before it is sent (extends `KeezError`). `problems` lists everything that is wrong. See [Input validation](#input-validation) |
 | `KeezAuthError` | Authentication errors (extends `KeezError`), including a successful token response without a usable token |
 | `KeezApiError` | API request errors (extends `KeezError`) |
+| `KeezNetworkError` | No complete response was received, e.g. after a timeout or a lost connection (extends `KeezApiError`). `statusCode` is only set when the connection was lost after a successful status had arrived |
+
+`KeezApiError` has these properties in addition to `statusCode`. All but `operation` are `undefined` when Keez does not send them:
+
+| Property | Description |
+|----------|-------------|
+| `operation` | The request that failed, e.g. `invoices.create`. `patchItem` reads the item first, so it can also fail with `items.getById`. It is `auth.token` when the call was canceled while waiting for a token, before it was sent |
+| `code` | Keez `Code`, as a string |
+| `errorId` | Keez `Id`. Quote it when you contact Keez support |
+| `moment` | Keez `Moment`, as Keez sent it |
+| `details` | Keez `errors`, a list of `{ code?, message? }` |
+| `responseBody` | The whole body of the error response, which can include invoice or partner details |
+
+After a `KeezNetworkError`, Keez may still have applied the request. Before you repeat a write, such as creating an
+invoice, check whether it went through. The same applies to a `KeezApiError` with `statusCode` 502, 503 or 504, which
+comes from a gateway in front of Keez.
 
 #### Input validation
 
@@ -594,7 +653,7 @@ For a failed HTTP request, `originalError` is a plain object without the request
 
 When Keez rejects an invoice, the message of the error thrown by `createInvoice` and `validateInvoice` contains every
 reason Keez gives, e.g. `Failed to create invoice: Erori de validare;Articolul (item-id) nu exista!`. The error codes are in
-`originalError.responseData`.
+`details`.
 
 When Keez answers a read with a successful status but an unusable body, such as an invoice list without `data` or a PDF
 download that is empty or an HTML page, a `KeezApiError` is thrown with that status as `statusCode`. Its message, which
@@ -872,15 +931,18 @@ await keezApi.deleteInvoice('invoice-external-id');
 ### Error handling
 
 ```ts
-import { KeezAuthError, KeezApiError, KeezError } from 'keez-invoicing';
+import { KeezAuthError, KeezApiError, KeezError, KeezNetworkError } from 'keez-invoicing';
 
 try {
     const invoices = await keezApi.getAllInvoices();
 } catch (error) {
     if (error instanceof KeezAuthError) {
         console.error('Authentication failed:', error.message);
+    } else if (error instanceof KeezNetworkError) {
+        // Checked before KeezApiError, which it extends. A write may have been applied.
+        console.error('No complete response from Keez:', error.operation, error.message);
     } else if (error instanceof KeezApiError) {
-        console.error('API error:', error.message, 'Status:', error.statusCode);
+        console.error('API error:', error.message, 'Status:', error.statusCode, 'Keez error ID:', error.errorId);
     } else if (error instanceof KeezError) {
         // The call was refused before it was sent, e.g. a currency amount is missing.
         console.error('Invalid request:', error.message);

@@ -1,6 +1,7 @@
 import { PaymentType } from '@/config/paymentType';
 import { Partner, PartnerReference } from '@/dto/createInvoiceRequest';
 import { InvoiceDate } from '@/helpers/invoiceDate';
+import { InvoiceStorno } from '@/dto/invoiceResponse';
 
 export interface InvoiceLineItem {
     readonly itemExternalId: string;
@@ -40,6 +41,12 @@ export interface InvoiceLineItem {
 
 export interface InvoiceRequestV2 {
     readonly series: string;
+    /**
+     * Defaults to the next number of the series, or to 1 in a new series. Set it to choose the first number of a new
+     * series, or to make `createInvoice` safe to repeat: Keez rejects a number already used in the series.
+     * An update without it keeps the current number.
+     */
+    readonly number?: number;
     readonly documentDate: InvoiceDate;
     readonly dueDate: InvoiceDate;
     readonly currencyCode: string;
@@ -47,6 +54,14 @@ export interface InvoiceRequestV2 {
     readonly partner: Partner | PartnerReference;
     readonly items: InvoiceLineItem[];
     readonly vatOnCollection?: boolean;
+    /**
+     * The invoice that this one reverses. The quantities and amounts of a storno invoice are negative; unit prices
+     * stay positive. Leave it out, or set it to null, on any other invoice.
+     * Set it again on every update: an update without it removes the reference, and a fetched invoice lacks it.
+     */
+    readonly storno?: InvoiceStorno | null;
+    /** Whether the place of supply is in Romania. An update without it clears it. */
+    readonly supplierLocation?: boolean;
     /**
      * Currency the invoice is priced in: 'EUR' for an invoice issued in RON but priced in EUR. For an invoice with
      * EUR amounts only, set both this and `currencyCode` to 'EUR'.
