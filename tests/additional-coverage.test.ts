@@ -1,4 +1,5 @@
 import nock from 'nock';
+import recordedInvoice from './fixtures/staging/invoice-ron.json';
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
 import { KeezApi } from '@/keezApi';
 import { apiGenerateToken } from '@/api/authorise';
@@ -53,70 +54,11 @@ describe('Additional Coverage Tests', () => {
                 scope: 'public-api',
             });
 
-            const mockInvoice = {
-                currencyCode: 'RON',
-                discountGrossValue: 0,
-                discountNetValue: 0,
-                discountVatValue: 0,
-                discountValueOnNet: false,
-                exciseAmount: 0,
-                documentDate: 20230423,
-                dueDate: 20230430,
-                exchangeRate: 1,
-                grossAmount: 119,
-                netAmount: 100,
-                number: 1,
-                originalNetAmount: 100,
-                originalVatAmount: 19,
-                partner: {
-                    addressDetails: 'Test Address',
-                    cityName: 'Bucharest',
-                    countryCode: 'RO',
-                    countryName: 'Romania',
-                    countyCode: 'RO-B',
-                    countyName: 'Bucharest',
-                    identificationNumber: '12345678',
-                    isLegalPerson: false,
-                    partnerName: 'Test Partner',
-                },
-                invoiceDetails: [
-                    {
-                        discountGrossValue: 0,
-                        discountNetValue: 0,
-                        discountVatValue: 0,
-                        discountValueOnNet: false,
-                        grossAmount: 119,
-                        itemCode: 'ITEM-001',
-                        itemDescription: 'Test Item',
-                        itemExternalId: 'item-ext-1',
-                        itemName: 'Test Item Name',
-                        measureUnitId: 1,
-                        netAmount: 100,
-                        originalNetAmount: 100,
-                        originalVatAmount: 19,
-                        quantity: 1,
-                        unMeasureUnit: 'buc',
-                        unVatCategory: 'S',
-                        unVatExemptionReason: '',
-                        unitPrice: 100,
-                        vatAmount: 19,
-                        vatPercent: 19,
-                        exciseAmount: 0,
-                    },
-                ],
-                paymentTypeId: 3,
-                referenceCurrencyCode: 'RON',
-                series: 'PDI',
-                status: 'Draft',
-                vatAmount: 19,
-                vatOnCollection: false,
-            };
-
-            nock(baseDomain).get(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200, mockInvoice);
+            nock(baseDomain).get(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200, recordedInvoice);
 
             const result = await keezApi.getInvoiceByExternalId('inv-123');
-            expect(result.grossAmount).toBe(119);
-            expect(result.partner.partnerName).toBe('Test Partner');
+            expect(result.grossAmount).toBe(121);
+            expect(result.items[0].itemName).toBe('Contract test service');
         });
     });
 

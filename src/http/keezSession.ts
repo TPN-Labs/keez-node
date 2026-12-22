@@ -25,6 +25,10 @@ export class KeezSession implements TokenSource {
 
     constructor(private readonly options: KeezSessionOptions) {
         this.isLive = options.isLive;
+        // They hold the API secret or a token, so keep them out of the output when a client is logged
+        for (const property of ['options', 'authResponse', 'refreshPromise']) {
+            Object.defineProperty(this, property, { enumerable: false });
+        }
     }
 
     getBaseDomain(): string {

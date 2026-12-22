@@ -1,0 +1,11 @@
+{
+    "categoryExternalId": "MISCSRV",
+    "categoryName": "Servicii diverse",
+    "code": "CT_ITEM",
+    "currencyCode": "RON",
+    "externalId": "ITEM_EXTERNAL_ID",
+    "isActive": true,
+    "isStockable": false,
+    "measureUnitId": 1,
+    "name": "Contract test item"
+}

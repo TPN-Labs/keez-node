@@ -1,4 +1,5 @@
 export { KeezApi } from './dist/types/src/keezApi.js';
+export type { InvoiceClient, ItemClient, NomenclatureClient } from './dist/types/src/keezApi.js';
 export { KeezError, KeezAuthError, KeezApiError, KeezNetworkError, KeezValidationError, KeezErrorDetail } from './dist/types/src/errors/KeezError.js';
 
 // Config

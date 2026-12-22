@@ -8,7 +8,12 @@ permissions:
   contents: read
 
 jobs:
+  staging-contract:
+    uses: ./.github/workflows/staging-contract.yml
+    secrets: inherit
+
   publish-npm:
+    needs: staging-contract
     runs-on: ubuntu-latest
     permissions:
       contents: read

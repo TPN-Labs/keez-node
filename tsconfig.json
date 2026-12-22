@@ -8,6 +8,7 @@
     ],
     "allowJs": true,
     "declaration": true,
+    "stripInternal": true,
     "rootDir": ".",
     "outDir": "./dist",
     "declarationDir": "./dist/types",
@@ -16,6 +17,7 @@
       "@/*": ["./src/*"]
     },
     "esModuleInterop": true,
+    "resolveJsonModule": true,
     "noImplicitAny": true,
     "strictNullChecks": true,
     "strictPropertyInitialization": true,

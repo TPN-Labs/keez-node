@@ -10,6 +10,7 @@ rename that section to the new version when releasing. For versions before 1.3.0
 
 - Thrown errors no longer contain the API secret or the bearer token. If you logged errors of version 1.4.1 or earlier, or
   sent them to a service such as Sentry, check whether the secret was exposed ([#166](https://github.com/TPN-Labs/keez-node/pull/166)).
+- Logging a client no longer prints the API secret or the token ([#186](https://github.com/TPN-Labs/keez-node/pull/186)).
 - IDs that could redirect a request to another resource are rejected ([#165](https://github.com/TPN-Labs/keez-node/pull/165)).
 
 ### Breaking changes
@@ -25,6 +26,7 @@ rename that section to the new version when releasing. For versions before 1.3.0
 - Foreign currency invoices without an exchange rate or the `*Currency` amounts throw an error ([#158](https://github.com/TPN-Labs/keez-node/pull/158)).
 - `downloadInvoicePdf` throws a `KeezApiError` when Keez answers with something other than a PDF ([#178](https://github.com/TPN-Labs/keez-node/pull/178)).
 - Invalid constructor options, IDs, recipients and invoices are rejected before a request is sent ([#172](https://github.com/TPN-Labs/keez-node/pull/172), [#180](https://github.com/TPN-Labs/keez-node/pull/180)).
+- The internal methods `ensureValidToken` and `getCommonParams` are removed from the types of `KeezApi` ([#186](https://github.com/TPN-Labs/keez-node/pull/186)).
 - HTTP 500 responses are no longer retried, because Keez uses them for validation errors ([#170](https://github.com/TPN-Labs/keez-node/pull/170)).
 
 ### Added
@@ -36,6 +38,7 @@ rename that section to the new version when releasing. For versions before 1.3.0
 - `number`, `storno` and `supplierLocation` on v2 invoices ([#179](https://github.com/TPN-Labs/keez-node/pull/179)), and global discounts ([#157](https://github.com/TPN-Labs/keez-node/pull/157)).
 - `timeoutMs`, `retryBaseDelayMs` and `retryMaxDelayMs` options, and an `AbortSignal` on every call ([#181](https://github.com/TPN-Labs/keez-node/pull/181)).
 - `KeezNetworkError`, `KeezValidationError`, and the Keez error fields on `KeezApiError` ([#177](https://github.com/TPN-Labs/keez-node/pull/177), [#180](https://github.com/TPN-Labs/keez-node/pull/180)).
+- `InvoiceClient`, `ItemClient` and `NomenclatureClient` types ([#186](https://github.com/TPN-Labs/keez-node/pull/186)).
 - An `order` option on the list calls ([#159](https://github.com/TPN-Labs/keez-node/pull/159)).
 
 ### Changed
@@ -44,6 +47,8 @@ rename that section to the new version when releasing. For versions before 1.3.0
 - Amounts of v1 invoices are rounded to 2 decimals, like those of v2 invoices, and an amount that is not a number is
   rejected ([#187](https://github.com/TPN-Labs/keez-node/pull/187)).
 - `package.json` states the supported Node.js versions: 18 or newer ([#183](https://github.com/TPN-Labs/keez-node/pull/183)).
+- The flat methods, such as `keezApi.getAllInvoices()`, are deprecated but keep working. Use the sub-clients, such as
+  `keezApi.invoices.getAll()` ([#186](https://github.com/TPN-Labs/keez-node/pull/186)).
 - The package no longer contains source maps; they pointed to source files that are not published.
 
 ### Fixed
