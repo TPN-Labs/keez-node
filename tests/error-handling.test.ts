@@ -69,6 +69,30 @@ describe('Error Handling Tests', () => {
 
                 await expect(keezApi.deleteInvoice('non-existent')).rejects.toThrow(KeezApiError);
             });
+
+            it('should surface a 500 validation error after one request with the default retries', async () => {
+                const defaultRetriesApi = new KeezApi({
+                    applicationId: 'test-app-id',
+                    clientEid: clientEid,
+                    secret: 'test-secret',
+                    live: false,
+                });
+                let requests = 0;
+                nock(baseDomain)
+                    .delete(`/api/v1.0/public-api/${clientEid}/invoices`)
+                    .times(4)
+                    .reply(500, () => {
+                        requests += 1;
+                        return { Code: 'VALIDATION_ERROR', Message: 'Invoice cannot be deleted' };
+                    });
+
+                await expect(defaultRetriesApi.deleteInvoice('inv-123')).rejects.toMatchObject({
+                    name: 'KeezApiError',
+                    statusCode: 500,
+                    message: expect.stringContaining('Invoice cannot be deleted'),
+                });
+                expect(requests).toBe(1);
+            });
         });
 
         describe('downloadInvoicePdf', () => {

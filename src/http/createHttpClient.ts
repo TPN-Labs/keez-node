@@ -4,9 +4,11 @@ import { KeezLogger } from '@/helpers/keezLogger';
 
 const MAX_RETRIES = 3;
 const INITIAL_RETRY_DELAY_MS = 1000;
-const RETRYABLE_STATUS_CODES = [429, 500, 502, 503, 504];
+// 500 is deliberately absent: Keez reports business validation failures with it,
+// so the same request would only be rejected again.
+const RETRYABLE_STATUS_CODES = [429, 502, 503, 504];
 // Non-idempotent requests (POST, PATCH) are only retried on 429: a
-// rate-limited request was never processed, while after a 5xx or a network
+// rate-limited request was never processed, while after a 502/503/504 or a network
 // error the server may already have applied it (e.g. created the invoice).
 const IDEMPOTENT_METHODS = ['get', 'head', 'options', 'put', 'delete'];
 const RATE_LIMIT_STATUS = 429;
@@ -20,7 +22,7 @@ export interface CreateHttpClientOptions {
     logger: KeezLogger;
     maxRetries?: number;
     /**
-     * Also retry POST/PATCH on 5xx and network errors. Off by default:
+     * Also retry POST/PATCH on 502/503/504 and network errors. Off by default:
      * such a request may have been applied by the server even though the
      * client saw a failure, so retrying can duplicate side effects.
      */
