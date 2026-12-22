@@ -120,6 +120,7 @@ await keezApi.items.create(item);
 | `cancelInvoice(id)` | `invoices.cancel(id)` | `string` | `Promise<void>` | Cancel an invoice |
 | `submitInvoiceToEfactura(id)` | `invoices.submitEfactura(id)` | `string` | `Promise<string>` | Submit invoice to eFactura |
 | `downloadInvoicePdf(id)` | `invoices.downloadPdf(id)` | `string` | `Promise<Buffer>` | Download invoice as PDF |
+| `downloadInvoicePdfFile(id)` | `invoices.downloadPdfFile(id)` | `string` | `Promise<InvoicePdfFile>` | Download invoice as PDF, with its file name and content type |
 
 ### Item Methods
 
@@ -131,6 +132,15 @@ await keezApi.items.create(item);
 | `createItemWithId(id, item)` | `items.createWithId(id, item)` | `string, CreateItemRequest` | `Promise<string>` | Create item with your own external ID. **Overwrites an existing item with this ID** |
 | `updateItem(id, item)` | `items.update(id, item)` | `string, UpdateItemRequest` | `Promise<void>` | Update an existing item |
 | `patchItem(id, item)` | `items.patch(id, item)` | `string, PatchItemRequest` | `Promise<void>` | Partially update an item (reads it first, because Keez requires its current unit) |
+
+### Nomenclature Methods
+
+| Flat method | Sub-client method | Parameters | Returns | Description |
+|-------------|-------------------|------------|---------|-------------|
+| `getMeasureUnits()` | `nomenclature.measureUnits()` | - | `Promise<MeasureUnitResponse[]>` | Get the measure units Keez currently has |
+| `getPaymentTypes()` | `nomenclature.paymentTypes()` | - | `Promise<PaymentTypeResponse[]>` | Get the payment types Keez currently has |
+
+Both return the `id`, the Romanian and English names, and the UN/ECE code of each entry. The `MeasureUnit` and `PaymentType` enums below are fixed copies of the IDs. Item categories have no endpoint: they are fixed by Keez and exported as `ItemCategory`.
 
 ### PaymentType Enum
 
@@ -225,6 +235,8 @@ import {
     ShortInvoiceResponse,
     ItemResponse,
     AllItemsResponse,
+    MeasureUnitResponse,
+    PaymentTypeResponse,
     AuthResponse,
     // Filter types
     InvoiceFilterParams,
@@ -555,21 +567,24 @@ For a failed HTTP request, `originalError` is a plain object without the request
 | `code` | Error code, e.g. `ERR_BAD_REQUEST` or `ECONNABORTED` |
 | `method` | HTTP method, e.g. `POST` |
 | `url` | Requested URL |
-| `responseData` | Response body, `undefined` if there was no response. For `downloadInvoicePdf` it is the decoded JSON or text, not a `Buffer` |
+| `responseData` | Response body, `undefined` if there was no response. For PDF downloads it is the decoded JSON or text, not a `Buffer` |
 
 When Keez rejects an invoice, the message of the error thrown by `createInvoice` and `validateInvoice` contains every
 reason Keez gives, e.g. `Failed to create invoice: Erori de validare;Articolul (item-id) nu exista!`. The error codes are in
 `originalError.responseData`.
 
-When Keez answers a read with a successful status but an unusable body, such as an invoice list without `data`, a
-`KeezApiError` is thrown with that status as `statusCode`. Its message, which is also passed to the logger, contains the
-start of the response body, which can include invoice or partner details. `originalError` is not set.
+When Keez answers a read with a successful status but an unusable body, such as an invoice list without `data` or a PDF
+download that is empty or an HTML page, a `KeezApiError` is thrown with that status as `statusCode`. Its message, which
+is also passed to the logger, contains the start of the response body, which can include invoice or partner details.
+`originalError` is not set.
 
 #### Upgrading from 1.4.1 or earlier
 
 > **Security:** up to and including 1.4.1, `originalError` was the raw axios error, which contains your API secret or the
 > bearer token. If you logged these errors or sent them to a service such as Sentry, check whether the secret was exposed.
 
+- `downloadInvoicePdf` now throws a `KeezApiError` if Keez answers with something other than a PDF, such as an HTML page or
+  an empty body. It used to return those bytes.
 - `originalError` is no longer an axios error, so `axios.isAxiosError(error.originalError)` is now `false`. Read
   `originalError.status` and `originalError.responseData` instead of `originalError.response.status` and
   `originalError.response.data`.
@@ -801,6 +816,10 @@ const newItemId = await keezApi.items.create({
     measureUnitId: MeasureUnit.PIECE,
 });
 await keezApi.items.patch(newItemId, { code: 'WDG-001' });
+
+// Nomenclatures
+const measureUnits = await keezApi.nomenclature.measureUnits();
+const paymentTypes = await keezApi.nomenclature.paymentTypes();
 ```
 
 ### Invoice lifecycle operations
@@ -815,6 +834,10 @@ const uploadIndex = await keezApi.submitInvoiceToEfactura('invoice-external-id')
 // Download invoice PDF
 const pdfBuffer = await keezApi.downloadInvoicePdf('invoice-external-id');
 fs.writeFileSync('invoice.pdf', pdfBuffer);
+
+// Download it with the file name sent by Keez, which can be missing
+const { fileName, data } = await keezApi.downloadInvoicePdfFile('invoice-external-id');
+fs.writeFileSync(fileName ?? 'invoice.pdf', data);
 
 // Cancel an invoice
 await keezApi.cancelInvoice('invoice-external-id');

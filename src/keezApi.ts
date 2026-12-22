@@ -13,7 +13,7 @@ import { apiSubmitEfactura } from './api/invoices/submitEfactura';
 import { apiCancelInvoice } from './api/invoices/cancel';
 import { apiDownloadInvoicePdf } from './api/invoices/downloadPdf';
 import { AuthResponse } from './dto/authResponse';
-import { InvoiceFilterParams, InvoiceRequestV2, SendInvoiceEmailParams } from './dto/invoices';
+import { InvoiceFilterParams, InvoicePdfFile, InvoiceRequestV2, SendInvoiceEmailParams } from './dto/invoices';
 import {
     apiGetAllItems,
     apiGetItemById,
@@ -22,6 +22,7 @@ import {
     apiUpdateItem,
     apiPatchItem,
 } from './api/items';
+import { apiGetMeasureUnits, apiGetPaymentTypes } from './api/nomenclature';
 import {
     AllItemsResponse,
     CreateItemRequest,
@@ -30,6 +31,7 @@ import {
     PatchItemRequest,
     UpdateItemRequest,
 } from './dto/items';
+import { MeasureUnitResponse, PaymentTypeResponse } from './dto/nomenclature';
 import { buildRecipients } from './helpers/buildRecipients';
 import { encodePathId } from './helpers/encodePathId';
 import { requireId } from './helpers/requireId';
@@ -58,6 +60,7 @@ export class KeezApi {
 
     public readonly invoices: InvoiceClient;
     public readonly items: ItemClient;
+    public readonly nomenclature: NomenclatureClient;
 
     constructor(params: KeezConstructor) {
         validateConfig(params);
@@ -73,6 +76,7 @@ export class KeezApi {
         });
         this.invoices = new InvoiceClient(this);
         this.items = new ItemClient(this);
+        this.nomenclature = new NomenclatureClient(this);
     }
 
     /**
@@ -288,6 +292,12 @@ export class KeezApi {
     }
 
     public async downloadInvoicePdf(invoiceId: string): Promise<Buffer> {
+        const { data } = await this.downloadInvoicePdfFile(invoiceId);
+        return data;
+    }
+
+    /** Download an invoice as PDF, together with the file name and content type sent by Keez. */
+    public async downloadInvoicePdfFile(invoiceId: string): Promise<InvoicePdfFile> {
         encodePathId(invoiceId);
         return this.request(commonParams =>
             apiDownloadInvoicePdf({
@@ -367,6 +377,18 @@ export class KeezApi {
             })
         );
     }
+
+    // ==================== NOMENCLATURE METHODS ====================
+
+    /** Get the measure units Keez currently has. The `MeasureUnit` enum is a fixed copy of their IDs. */
+    public async getMeasureUnits(): Promise<MeasureUnitResponse[]> {
+        return this.request(commonParams => apiGetMeasureUnits(commonParams));
+    }
+
+    /** Get the payment types Keez currently has. The `PaymentType` enum is a fixed copy of their IDs. */
+    public async getPaymentTypes(): Promise<PaymentTypeResponse[]> {
+        return this.request(commonParams => apiGetPaymentTypes(commonParams));
+    }
 }
 
 // ==================== RESOURCE-SCOPED SUB-CLIENTS ====================
@@ -417,6 +439,11 @@ class InvoiceClient {
     async downloadPdf(invoiceId: string): Promise<Buffer> {
         return this.api.downloadInvoicePdf(invoiceId);
     }
+
+    /** Download an invoice as PDF, together with the file name and content type sent by Keez. */
+    async downloadPdfFile(invoiceId: string): Promise<InvoicePdfFile> {
+        return this.api.downloadInvoicePdfFile(invoiceId);
+    }
 }
 
 class ItemClient {
@@ -445,5 +472,17 @@ class ItemClient {
 
     async patch(itemId: string, item: PatchItemRequest): Promise<void> {
         return this.api.patchItem(itemId, item);
+    }
+}
+
+class NomenclatureClient {
+    constructor(private readonly api: KeezApi) {}
+
+    async measureUnits(): Promise<MeasureUnitResponse[]> {
+        return this.api.getMeasureUnits();
+    }
+
+    async paymentTypes(): Promise<PaymentTypeResponse[]> {
+        return this.api.getPaymentTypes();
     }
 }

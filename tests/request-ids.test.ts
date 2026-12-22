@@ -46,6 +46,7 @@ const pathCalls: [string, Call, string, string][] = [
     ['getInvoiceByExternalId', (api, id) => api.getInvoiceByExternalId(id), 'invoices/', ''],
     ['updateInvoice', (api, id) => api.updateInvoice(id, invoice), 'invoices/', ''],
     ['downloadInvoicePdf', (api, id) => api.downloadInvoicePdf(id), 'invoices/', '/pdf'],
+    ['downloadInvoicePdfFile', (api, id) => api.downloadInvoicePdfFile(id), 'invoices/', '/pdf'],
     ['getItemByExternalId', (api, id) => api.getItemByExternalId(id), 'items/', ''],
     ['createItemWithId', (api, id) => api.createItemWithId(id, item), 'items/', ''],
     ['updateItem', (api, id) => api.updateItem(id, item as never), 'items/', ''],
@@ -92,6 +93,7 @@ describe('IDs in requests', () => {
             scope[method]((uri: string) => uri.startsWith('/api/')).reply(200, (request: Request) => {
                 const { pathname, search } = new URL(request.url);
                 requestedPaths.push(pathname + search);
+                if (pathname.endsWith('/pdf')) return '%PDF-1.7';
                 return { externalId: 'x', invoiceDetails: [], measureUnitId: 1 };
             });
         }

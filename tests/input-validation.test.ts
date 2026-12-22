@@ -160,6 +160,7 @@ describe('input validation', () => {
         ['validateInvoice', (api, id) => api.validateInvoice(id)],
         ['submitInvoiceToEfactura', (api, id) => api.submitInvoiceToEfactura(id)],
         ['downloadInvoicePdf', (api, id) => api.downloadInvoicePdf(id)],
+        ['downloadInvoicePdfFile', (api, id) => api.downloadInvoicePdfFile(id)],
         ['sendInvoice', (api, id) => api.sendInvoice('client@example.com', id)],
         ['getItemByExternalId', (api, id) => api.getItemByExternalId(id)],
         ['createItemWithId', (api, id) => api.createItemWithId(id, {} as never)],
