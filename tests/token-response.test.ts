@@ -139,6 +139,27 @@ describe('token response', () => {
         expect(tokenRequests).toBe(2);
     });
 
+    it('counts the lifetime from the token request, not from a slow response', async () => {
+        nock(DOMAIN)
+            .persist()
+            .post(TOKEN_PATH)
+            .reply(() => {
+                tokenRequests += 1;
+                now += 20_000;
+                return [200, { ...validBody, expires_in: 60 }];
+            });
+        const api = createApi();
+
+        await api.getAllItems();
+        now = START + 54_000 - 1;
+        await api.getAllItems();
+        expect(tokenRequests).toBe(1);
+
+        now = START + 54_000;
+        await api.getAllItems();
+        expect(tokenRequests).toBe(2);
+    });
+
     it('treats an expiry that is not finite as expired', async () => {
         // Finite in seconds, but overflows to Infinity in milliseconds
         mockToken({ ...validBody, expires_in: 1e306 });

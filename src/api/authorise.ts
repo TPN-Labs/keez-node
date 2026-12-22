@@ -27,6 +27,8 @@ export async function apiGenerateToken(params: GenerateTokenParams): Promise<Aut
         scope: 'public-api',
     });
 
+    // The lifetime starts when Keez issues the token, so a slow response must not extend it
+    const requestedAt = Date.now();
     let response: AxiosResponse<unknown>;
     try {
         response = await axios.post(url, formData.toString(), {
@@ -44,10 +46,10 @@ export async function apiGenerateToken(params: GenerateTokenParams): Promise<Aut
         throw new KeezAuthError(`Authentication failed: ${getErrorMessage(error)}`, undefined, error);
     }
 
-    return parseTokenResponse(response, log);
+    return parseTokenResponse(response, requestedAt, log);
 }
 
-function parseTokenResponse(response: AxiosResponse<unknown>, log: KeezLogger): AuthResponse {
+function parseTokenResponse(response: AxiosResponse<unknown>, requestedAt: number, log: KeezLogger): AuthResponse {
     const token = (response.data ?? {}) as Partial<AuthResponse>;
     const problem = findTokenProblem(token);
     if (problem) {
@@ -60,7 +62,7 @@ function parseTokenResponse(response: AxiosResponse<unknown>, log: KeezLogger): 
     const { access_token, expires_in, token_type, scope } = token as AuthResponse;
     const lifetimeMs = expires_in * MILLISECONDS_IN_SECOND;
     const bufferMs = Math.min(TOKEN_EXPIRY_BUFFER_MS, lifetimeMs * TOKEN_EXPIRY_BUFFER_RATIO);
-    return { access_token, expires_in, expires_at: Date.now() + lifetimeMs - bufferMs, token_type, scope };
+    return { access_token, expires_in, expires_at: requestedAt + lifetimeMs - bufferMs, token_type, scope };
 }
 
 function findTokenProblem({ access_token, expires_in, token_type }: Partial<AuthResponse>): string | undefined {
