@@ -14,7 +14,14 @@ import { apiCancelInvoice } from './api/invoices/cancel';
 import { apiDownloadInvoicePdf } from './api/invoices/downloadPdf';
 import { AuthResponse } from './dto/authResponse';
 import { InvoiceFilterParams, InvoiceRequestV2, SendInvoiceEmailParams } from './dto/invoices';
-import { apiGetAllItems, apiGetItemById, apiCreateItem, apiUpdateItem, apiPatchItem } from './api/items';
+import {
+    apiGetAllItems,
+    apiGetItemById,
+    apiCreateItem,
+    apiCreateItemWithId,
+    apiUpdateItem,
+    apiPatchItem,
+} from './api/items';
 import {
     AllItemsResponse,
     CreateItemRequest,
@@ -249,6 +256,19 @@ export class KeezApi {
         });
     }
 
+    /**
+     * Create an item with an ID you choose. Keez does this through its replace endpoint,
+     * so an existing item with this ID is overwritten.
+     */
+    public async createItemWithId(externalId: string, item: CreateItemRequest): Promise<string> {
+        await this.ensureValidToken();
+        return apiCreateItemWithId({
+            ...this.getCommonParams(),
+            externalId,
+            item,
+        });
+    }
+
     public async updateItem(itemId: string, item: UpdateItemRequest): Promise<void> {
         await this.ensureValidToken();
         return apiUpdateItem({
@@ -331,6 +351,11 @@ class ItemClient {
 
     async create(item: CreateItemRequest): Promise<string> {
         return this.api.createItem(item);
+    }
+
+    /** Create an item with an ID you choose. An existing item with this ID is overwritten. */
+    async createWithId(externalId: string, item: CreateItemRequest): Promise<string> {
+        return this.api.createItemWithId(externalId, item);
     }
 
     async update(itemId: string, item: UpdateItemRequest): Promise<void> {

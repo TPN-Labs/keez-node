@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { InvoiceRequestV2 } from '@/dto/invoices';
+import { buildV2Body } from '@/api/invoices/buildV2Body';
 import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
@@ -21,50 +22,7 @@ export async function apiUpdateInvoice(params: UpdateInvoiceParams): Promise<voi
     const client = params.httpClient ?? axios;
     const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/invoices/${params.invoiceId}`;
 
-    const invoiceDetails = params.invoice.items.map(item => ({
-        itemExternalId: item.itemExternalId,
-        measureUnitId: item.measureUnitId,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        unitPriceCurrency: item.unitPriceCurrency ?? item.unitPrice,
-        vatPercent: item.vatPercent,
-        originalNetAmount: item.originalNetAmount,
-        originalVatAmount: item.originalVatAmount,
-        netAmount: item.netAmount,
-        vatAmount: item.vatAmount,
-        grossAmount: item.grossAmount,
-        exciseAmount: item.exciseAmount ?? 0,
-        discountType: item.discountType,
-        discountPercent: item.discountPercent,
-        discountValueOnNet: item.discountValueOnNet,
-        discountNetValue: item.discountNetValue,
-        discountGrossValue: item.discountGrossValue,
-        discountVatValue: item.discountVatValue,
-        description: item.description,
-    }));
-
-    const body = {
-        series: params.invoice.series,
-        documentDate: params.invoice.documentDate,
-        dueDate: params.invoice.dueDate,
-        currencyCode: params.invoice.currencyCode,
-        paymentTypeId: params.invoice.paymentType,
-        vatOnCollection: params.invoice.vatOnCollection ?? false,
-        exchangeRate: params.invoice.exchangeRate,
-        notes: params.invoice.notes,
-        partner: {
-            isLegalPerson: params.invoice.partner.isLegalPerson,
-            partnerName: params.invoice.partner.partnerName,
-            identificationNumber: params.invoice.partner.identificationNumber,
-            countryCode: params.invoice.partner.countryCode,
-            countryName: params.invoice.partner.countryName,
-            countyCode: params.invoice.partner.countyCode,
-            countyName: params.invoice.partner.countyName,
-            cityName: params.invoice.partner.cityName,
-            addressDetails: params.invoice.partner.addressDetails,
-        },
-        invoiceDetails,
-    };
+    const body = buildV2Body(params.invoice);
 
     try {
         await client.put(url, body, {

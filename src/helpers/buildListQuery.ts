@@ -9,7 +9,7 @@ export interface FilterCondition {
     readonly option: string;
     /** Keez property, with its operator if it is not the default `eq`, e.g. `documentDate[gte]`. */
     readonly target: string;
-    readonly value: string | number | boolean | undefined;
+    readonly value: string | number | boolean | null | undefined;
 }
 
 interface ListParams extends PaginationParams {
@@ -31,7 +31,7 @@ export function buildListQuery(params: ListParams, conditions: ReadonlyArray<Fil
     }
 
     const filter = conditions
-        .filter(({ value }) => value !== undefined && value !== '')
+        .filter(({ value }) => value != null && value !== '')
         .map(formatCondition)
         .join(SEPARATOR);
     if (filter) {
@@ -53,7 +53,7 @@ function formatCondition({ option, target, value }: FilterCondition): string {
     // Keez splits on "and" in any letter case, documents no way to escape it, and
     // silently drops the part after it, so the call would return wrong records.
     if (/\sAND(\s|$)/i.test(String(value))) {
-        throw new KeezError(`Invalid "${option}" filter: Keez filter values cannot contain the word "AND"`);
+        throw new KeezError(`Invalid "${option}" filter: Keez filter values cannot contain the word "and"`);
     }
     return `${target}:${value}`;
 }

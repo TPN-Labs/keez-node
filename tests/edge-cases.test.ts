@@ -68,11 +68,11 @@ describe('Edge Cases and Response Variations Tests', () => {
                 .reply(201, { externalId: 'new-item-id' });
 
             const result = await keezApi.createItem({
-                itemName: 'Full Item',
-                categoryExternalId: 'MISCSRV',
-                currencyCode: 'RON',
-                itemCode: 'FI001',
+                name: 'Full Item',
+                code: 'FI001',
                 measureUnitId: MeasureUnit.PIECE,
+                currencyCode: 'RON',
+                categoryExternalId: 'MISCSRV',
                 isActive: true,
             });
 
@@ -85,10 +85,10 @@ describe('Edge Cases and Response Variations Tests', () => {
                 .reply(201, { externalId: 'inactive-item-id' });
 
             const result = await keezApi.createItem({
-                itemName: 'Inactive Item',
-                categoryExternalId: 'MISCSRV',
-                currencyCode: 'RON',
+                name: 'Inactive Item',
                 measureUnitId: MeasureUnit.PIECE,
+                currencyCode: 'RON',
+                categoryExternalId: 'MISCSRV',
                 isActive: false,
             });
 
@@ -193,11 +193,11 @@ describe('Edge Cases and Response Variations Tests', () => {
 
             await expect(
                 keezApi.updateItem('item-123', {
-                    itemName: 'Updated Full Item',
-                    categoryExternalId: 'MISCSRV',
-                    currencyCode: 'RON',
-                    itemCode: 'UFI001',
+                    name: 'Updated Full Item',
+                    code: 'UFI001',
                     measureUnitId: MeasureUnit.KILOGRAM,
+                    currencyCode: 'RON',
+                    categoryExternalId: 'MISCSRV',
                     isActive: true,
                 })
             ).resolves.toBeUndefined();
@@ -345,10 +345,10 @@ describe('Edge Cases and Response Variations Tests', () => {
                 .reply(201, { externalId: 'kg-item-id' });
 
             const result = await keezApi.createItem({
-                itemName: 'Bulk Item',
-                categoryExternalId: 'MISCSRV',
-                currencyCode: 'RON',
+                name: 'Bulk Item',
                 measureUnitId: MeasureUnit.KILOGRAM,
+                currencyCode: 'RON',
+                categoryExternalId: 'MISCSRV',
             });
 
             expect(result).toBe('kg-item-id');
@@ -360,10 +360,10 @@ describe('Edge Cases and Response Variations Tests', () => {
                 .reply(201, { externalId: 'liter-item-id' });
 
             const result = await keezApi.createItem({
-                itemName: 'Liquid Item',
-                categoryExternalId: 'MISCSRV',
-                currencyCode: 'RON',
+                name: 'Liquid Item',
                 measureUnitId: MeasureUnit.LITER,
+                currencyCode: 'RON',
+                categoryExternalId: 'MISCSRV',
             });
 
             expect(result).toBe('liter-item-id');
@@ -375,10 +375,10 @@ describe('Edge Cases and Response Variations Tests', () => {
                 .reply(201, { externalId: 'meter-item-id' });
 
             const result = await keezApi.createItem({
-                itemName: 'Cable Item',
-                categoryExternalId: 'MISCSRV',
-                currencyCode: 'RON',
+                name: 'Cable Item',
                 measureUnitId: MeasureUnit.METER,
+                currencyCode: 'RON',
+                categoryExternalId: 'MISCSRV',
             });
 
             expect(result).toBe('meter-item-id');
@@ -390,10 +390,10 @@ describe('Edge Cases and Response Variations Tests', () => {
                 .reply(201, { externalId: 'sqm-item-id' });
 
             const result = await keezApi.createItem({
-                itemName: 'Floor Item',
-                categoryExternalId: 'MISCSRV',
-                currencyCode: 'RON',
+                name: 'Floor Item',
                 measureUnitId: MeasureUnit.SQUARE_METER,
+                currencyCode: 'RON',
+                categoryExternalId: 'MISCSRV',
             });
 
             expect(result).toBe('sqm-item-id');
@@ -405,10 +405,10 @@ describe('Edge Cases and Response Variations Tests', () => {
                 .reply(201, { externalId: 'hour-item-id' });
 
             const result = await keezApi.createItem({
-                itemName: 'Service Item',
-                categoryExternalId: 'MISCSRV',
-                currencyCode: 'RON',
+                name: 'Service Item',
                 measureUnitId: MeasureUnit.HOUR,
+                currencyCode: 'RON',
+                categoryExternalId: 'MISCSRV',
             });
 
             expect(result).toBe('hour-item-id');
@@ -420,10 +420,10 @@ describe('Edge Cases and Response Variations Tests', () => {
                 .reply(201, { externalId: 'day-item-id' });
 
             const result = await keezApi.createItem({
-                itemName: 'Rental Item',
-                categoryExternalId: 'MISCSRV',
-                currencyCode: 'RON',
+                name: 'Rental Item',
                 measureUnitId: MeasureUnit.DAY,
+                currencyCode: 'RON',
+                categoryExternalId: 'MISCSRV',
             });
 
             expect(result).toBe('day-item-id');

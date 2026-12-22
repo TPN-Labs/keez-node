@@ -77,8 +77,8 @@ describe('List filters on Keez staging', () => {
     );
 
     it.each<[keyof ItemFilterParams, string, (row: Row, value: never) => boolean]>([
-        ['itemName', 'name', contains('name')],
-        ['itemCode', 'code', equals('code')],
+        ['name', 'name', equals('name')],
+        ['code', 'code', equals('code')],
         ['isActive', 'isActive', equals('isActive')],
     ])(
         'narrows items by %s',

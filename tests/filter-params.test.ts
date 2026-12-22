@@ -1,5 +1,6 @@
 import nock from 'nock';
 import { KeezApi } from '@/keezApi';
+import { ItemFilterParams } from '@/dto/items';
 
 describe('Filter Parameters Tests', () => {
     let keezApi: KeezApi;
@@ -142,7 +143,7 @@ describe('Filter Parameters Tests', () => {
                     .query(true)
                     .reply(200, mockInvoicesResponse);
 
-                await expect(keezApi.getAllInvoices({ partnerName })).rejects.toThrow(/partnerName.*the word "AND"/);
+                await expect(keezApi.getAllInvoices({ partnerName })).rejects.toThrow(/partnerName.*the word "and"/);
                 expect(listRequest.isDone()).toBe(false);
             }
         );
@@ -177,77 +178,81 @@ describe('Filter Parameters Tests', () => {
                 externalId: 'item-1',
                 name: 'Test Item',
                 code: 'TI001',
-                categoryExternalId: 'ITSRV',
-                categoryName: 'Servicii it si similare',
+                categoryExternalId: 'MISCSRV',
                 currencyCode: 'RON',
                 measureUnitId: 1,
-                lastPrice: 100,
                 isActive: true,
-                isStockable: false,
             },
         ];
 
-        it('should filter items by itemName', async () => {
+        // Keez takes a single `filter` expression: {property}[{operator}]:{value} [AND ...]
+        it.each([
+            [{ name: 'Test Item' }, 'name[eq]:Test Item'],
+            [{ code: 'TI001' }, 'code[eq]:TI001'],
+            [{ currencyCode: 'RON' }, 'currencyCode[eq]:RON'],
+            [{ categoryExternalId: 'MISCSRV' as const }, 'categoryExternalId[eq]:MISCSRV'],
+            [{ isActive: true }, 'isActive[eq]:true'],
+            [{ isActive: false }, 'isActive[eq]:false'],
+        ])('should translate %j into a Keez filter expression', async (params, filter) => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/items`)
-                .query({ filter: 'name[like]:Test Item' })
+                .query({ filter })
                 .reply(200, mockItemsResponse);
 
-            const result = await keezApi.getAllItems({ itemName: 'Test Item' });
+            const result = await keezApi.getAllItems(params);
             expect(result.data).toHaveLength(1);
         });
 
-        it('should filter items by itemCode', async () => {
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/items`)
-                .query({ filter: 'code:TI001' })
-                .reply(200, mockItemsResponse);
-
-            const result = await keezApi.getAllItems({ itemCode: 'TI001' });
-            expect(result.data).toHaveLength(1);
-        });
-
-        it('should filter items by isActive', async () => {
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/items`)
-                .query({ filter: 'isActive:true' })
-                .reply(200, mockItemsResponse);
-
-            const result = await keezApi.getAllItems({ isActive: true });
-            expect(result.data).toHaveLength(1);
-        });
-
-        it('should filter inactive items', async () => {
-            const inactiveItemsResponse = [{ ...mockItemsResponse[0], isActive: false }];
-
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/items`)
-                .query({ filter: 'isActive:false' })
-                .reply(200, inactiveItemsResponse);
-
-            const result = await keezApi.getAllItems({ isActive: false });
-            expect(result.data).toHaveLength(1);
-            expect(result.data[0].isActive).toBe(false);
-        });
-
-        it('should combine multiple item filters', async () => {
+        it('should join multiple item filters with AND and keep pagination separate', async () => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/items`)
                 .query({
-                    filter: 'name[like]:Test Item AND code:TI001 AND isActive:true',
                     offset: '0',
                     count: '10',
+                    filter: 'name[eq]:Test Item AND code[eq]:TI001 AND isActive[eq]:true',
                 })
                 .reply(200, mockItemsResponse);
 
             const result = await keezApi.getAllItems({
-                itemName: 'Test Item',
-                itemCode: 'TI001',
+                name: 'Test Item',
+                code: 'TI001',
                 isActive: true,
                 offset: 0,
                 count: 10,
             });
             expect(result.data).toHaveLength(1);
+        });
+
+        it('should ignore null filters passed by untyped callers', async () => {
+            nock(baseDomain)
+                .get(`/api/v1.0/public-api/${clientEid}/items`)
+                .query({ filter: 'isActive[eq]:true' })
+                .reply(200, mockItemsResponse);
+
+            const params = { name: null, code: '', isActive: true } as unknown as ItemFilterParams;
+            await expect(keezApi.getAllItems(params)).resolves.toMatchObject({ recordsCount: 1 });
+        });
+
+        it.each(['Design and Development', 'x AND isActive[eq]:false', 'Design And', 'a\tand\tb'])(
+            'should reject the filter value %j because Keez would split it',
+            async name => {
+                const listRequest = nock(baseDomain)
+                    .get(`/api/v1.0/public-api/${clientEid}/items`)
+                    .query(true)
+                    .reply(200, mockItemsResponse);
+
+                await expect(keezApi.getAllItems({ name })).rejects.toThrow(/"name" filter.*the word "and"/);
+                expect(listRequest.isDone()).toBe(false);
+            }
+        );
+
+        it('should accept filter values that contain "and" only inside a word', async () => {
+            nock(baseDomain)
+                .get(`/api/v1.0/public-api/${clientEid}/items`)
+                .query({ filter: 'name[eq]:Brand Andrei' })
+                .reply(200, mockItemsResponse);
+
+            await expect(keezApi.getAllItems({ name: 'Brand Andrei' })).resolves.toMatchObject({ recordsCount: 1 });
         });
 
         it('should order items', async () => {

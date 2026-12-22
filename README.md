@@ -85,6 +85,8 @@ const keezApi = new KeezApi({
 
 Only idempotent requests (GET, PUT, DELETE) are retried on 5xx responses and network errors. Non-idempotent requests (POST, PATCH — e.g. creating an invoice) are retried only on HTTP 429, because a rate-limited request was never processed, while after a 5xx or a network error the server may already have applied the request and a retry could duplicate it. Set `retryNonIdempotentRequests: true` to restore retries for POST/PATCH on 5xx and network errors as well.
 
+Keez may answer HTTP 500 for validation errors, such as an item name already in use. For PUT requests (`updateItem`, `createItemWithId`, `updateInvoice`) such an error is therefore reported only after all retries, about 7 seconds with the defaults.
+
 ## API Reference
 
 The SDK provides two equivalent ways to call any method:
@@ -122,8 +124,9 @@ await keezApi.items.create(item);
 | `getAllItems(params?)` | `items.getAll(params?)` | `ItemFilterParams?` | `Promise<AllItemsResponse>` | Get all items with optional filtering |
 | `getItemByExternalId(id)` | `items.getById(id)` | `string` | `Promise<ItemResponse>` | Get item by external ID |
 | `createItem(item)` | `items.create(item)` | `CreateItemRequest` | `Promise<string>` | Create item, returns external ID |
+| `createItemWithId(id, item)` | `items.createWithId(id, item)` | `string, CreateItemRequest` | `Promise<string>` | Create item with your own external ID. **Overwrites an existing item with this ID** |
 | `updateItem(id, item)` | `items.update(id, item)` | `string, UpdateItemRequest` | `Promise<void>` | Update an existing item |
-| `patchItem(id, item)` | `items.patch(id, item)` | `string, PatchItemRequest` | `Promise<void>` | Partially update an item |
+| `patchItem(id, item)` | `items.patch(id, item)` | `string, PatchItemRequest` | `Promise<void>` | Partially update an item (reads it first, because Keez requires its current unit) |
 
 ### PaymentType Enum
 
@@ -191,6 +194,7 @@ import {
     KeezApi,
     PaymentType,
     MeasureUnit,
+    ItemCategory,
     // Config
     KeezConstructor,
     KeezLogger,
@@ -240,7 +244,7 @@ import {
 | `partnerName` | `string?` | Filter by partner name (contains) |
 | `order` | `OrderBy<InvoiceOrderProperty>[]?` | Sort order, e.g. `[{ property: 'documentDate', direction: 'DESC' }]`. Direction defaults to `ASC` |
 
-Text filter values cannot contain the separate word `and`, in any letter case: Keez uses it to separate conditions and documents no way to escape it. Filter by part of the name instead. Such a call throws a `KeezError`. The same applies to `ItemFilterParams`.
+Text filter values cannot contain the separate word `and`, in any letter case: Keez splits the filter on it and documents no way to escape it. Such a call throws a `KeezError`. Filter by part of the partner name instead.
 
 ### ItemFilterParams
 
@@ -248,10 +252,17 @@ Text filter values cannot contain the separate word `and`, in any letter case: K
 |----------|------|-------------|
 | `offset` | `number?` | Pagination offset |
 | `count` | `number?` | Number of records to return |
-| `itemName` | `string?` | Filter by item name (contains) |
-| `itemCode` | `string?` | Filter by item code (exact match) |
+| `name` | `string?` | Filter by item name |
+| `code` | `string?` | Filter by item code |
+| `categoryExternalId` | `ItemCategory?` | Filter by category |
+| `currencyCode` | `string?` | Filter by currency |
 | `isActive` | `boolean?` | Filter by active status |
-| `order` | `OrderBy<ItemOrderProperty>[]?` | Sort order, using Keez property names, e.g. `[{ property: 'name' }]` |
+| `order` | `OrderBy<ItemOrderProperty>[]?` | Sort order, e.g. `[{ property: 'name' }]`. Direction defaults to `ASC` |
+
+Filters match exactly and are combined with `AND`.
+
+- Values cannot contain the separate word `and`, in any letter case: Keez splits the filter on it and documents no way to escape it. Such a call throws a `KeezError`.
+- Keez removes Romanian accents when it saves an item name (`curățenie` becomes `curatenie`), so filter by the unaccented name.
 
 ### AllItemsResponse
 
@@ -260,23 +271,6 @@ Text filter values cannot contain the separate word `and`, in any letter case: K
 | `first` / `last` | `number` | Position of the first and last returned item |
 | `recordsCount` | `number?` | Total matching items. Only set when neither `offset` nor `count` is used, because Keez does not report a total for items |
 | `data` | `ItemResponse[]` | The items |
-
-### ItemResponse
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `externalId` | `string` | Keez item ID |
-| `itemName` | `string` | Item name |
-| `itemCode` | `string?` | Item code |
-| `categoryExternalId` | `string` | Category ID |
-| `categoryName` | `string` | Category name |
-| `currencyCode` | `string` | Currency code |
-| `measureUnitId` | `number` | Measure unit |
-| `unitPrice` | `number?` | Price on the last invoice that used the item; absent if it was never invoiced |
-| `isActive` | `boolean` | Whether the item is active |
-| `isStockable` | `boolean` | Whether the item can be stocked |
-| `hasExcise` | `boolean?` | Whether excise applies |
-| `exciseValue` | `number?` | Excise value |
 
 ### SendInvoiceEmailParams
 
@@ -290,18 +284,38 @@ Text filter values cannot contain the separate word `and`, in any letter case: K
 
 | Property | Type | Required | Description |
 |----------|------|----------|-------------|
-| `itemName` | `string` | Yes | Item name, unique among all items |
-| `categoryExternalId` | `string` | Yes | [Keez category](https://app.keez.ro/help/api/item_categories.html), e.g. `'MISCSRV'`. It also determines the VAT rate |
-| `currencyCode` | `string` | Yes | Currency code (e.g., 'RON') |
+| `name` | `string` | Yes | Item name, unique, max 500 characters. Keez removes Romanian accents when saving it |
+| `categoryExternalId` | `ItemCategory` | Yes | [Item category](https://app.keez.ro/help/api/item_categories.html); determines the VAT rate |
+| `currencyCode` | `string` | Yes | ISO 4217 currency code |
 | `measureUnitId` | `MeasureUnit` | Yes | Measure unit |
-| `itemCode` | `string` | No | Item code, generated by Keez if omitted |
+| `code` | `string` | No | Item code, max 50 characters; generated by Keez when omitted |
 | `isActive` | `boolean` | No | Is active (default: true) |
+| `hasExcise` | `boolean` | No | Whether the item is subject to excise duty |
+| `exciseValue` | `number` | If `hasExcise` | Excise value, up to 6 decimals |
+| `isStockable` | `boolean` | No | Whether the item can be used in the stock module |
 
-Items have no price of their own: Keez reports the price from the last invoice that used the item.
+`UpdateItemRequest` replaces the whole item: it takes the same fields, but `isActive` is required, and omitting `code` makes Keez generate a new one.
+`PatchItemRequest` takes any subset of the `UpdateItemRequest` fields except `measureUnitId`: Keez only changes the unit on a full update, so use `updateItem` for that.
 
-`UpdateItemRequest` replaces the whole item. It has the same properties, but `isActive` is required, and omitting `itemCode` makes Keez generate a new code.
+`createItem` always creates a new item and ignores an `externalId` on the object you pass, so a fetched item can be copied. To choose the ID yourself, use `createItemWithId`.
 
-`PatchItemRequest` has the same properties, all optional, except `measureUnitId`: Keez only changes the unit on a full update. `patchItem` first reads the item, because Keez requires its current unit in the request.
+> **Breaking change after 1.4.1:** item fields now use the Keez names. In plain JavaScript, or when an object is built separately from the call, the old names are ignored without an error.
+>
+> | Up to 1.4.1 | Now |
+> |-------------|-----|
+> | `itemName` | `name` |
+> | `itemCode` | `code` |
+> | `unitPrice` | `lastPrice`, on responses only. Set the price on the invoice |
+> | `vatPercent`, `vatCategoryCode`, `vatExemptionReason` | Removed. The VAT rate follows from `categoryExternalId` |
+> | `itemDescription`, `measureUnitName`, `createdAt`, `updatedAt` | Removed. Keez does not have them |
+>
+> - `categoryExternalId` and `currencyCode` are required to create or update an item, and `updateItem` also requires `isActive`.
+> - `patchItem` no longer accepts `measureUnitId`.
+> - `AllItemsResponse.recordsCount` is optional.
+
+### ItemResponse
+
+The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` and the read-only `lastPrice` (price from the last invoice that used the item). Items have no price of their own; set the price on the invoice.
 
 ### InvoiceRequest (v1 -- single item, legacy)
 
@@ -339,6 +353,12 @@ Items have no price of their own: Keez reports the price from the last invoice t
 | `vatOnCollection` | `boolean` | No | VAT on collection |
 | `exchangeRate` | `number` | No | Exchange rate |
 | `notes` | `string` | No | Invoice notes |
+| `discountType` | `'Percent' \| 'Value'` | No | Global discount type; set only when the discount applies to the whole invoice |
+| `discountPercent` | `number` | No | Global discount percentage (required by Keez when `discountType` is `'Percent'`, not allowed when it is `'Value'`) |
+| `discountValueOnNet` | `boolean` | No | Discount applied on net; defaults to the value the discounted lines share |
+
+Line amounts are rounded to 2 decimals, and the invoice-level totals (net, VAT, gross, excise and discount values) are the sums of the rounded lines. A net, VAT or gross total is left out if a line lacks that amount.
+For a global discount, Keez requires every line to carry the same discount settings as the invoice, along with its own discount values.
 
 ### InvoiceLineItem
 
@@ -510,14 +530,14 @@ const resultWithCc = await keezApi.sendInvoice(
 ### Working with items
 
 ```ts
-import { KeezApi, MeasureUnit } from 'keez-invoicing';
+import { KeezApi, ItemCategory, MeasureUnit } from 'keez-invoicing';
 
 // Create an item
 const itemId = await keezApi.createItem({
-    itemName: 'Consulting Service',
-    categoryExternalId: 'MISCSRV',
+    name: 'Consulting Service',
     currencyCode: 'RON',
-    measureUnitId: MeasureUnit.HOUR,
+    categoryExternalId: ItemCategory.MISCSRV,
+    measureUnitId: MeasureUnit.PIECE,
 });
 
 // Get all items
@@ -527,7 +547,7 @@ const items = await keezApi.getAllItems({ isActive: true });
 const item = await keezApi.getItemByExternalId(itemId);
 
 // Partially update an item
-await keezApi.patchItem(itemId, { itemName: 'Senior Consulting Service' });
+await keezApi.patchItem(itemId, { name: 'Senior Consulting Service' });
 ```
 
 ### Using resource-scoped sub-clients
@@ -543,12 +563,12 @@ const pdf = await keezApi.invoices.downloadPdf('invoice-external-id');
 // Items
 const allItems = await keezApi.items.getAll();
 const newItemId = await keezApi.items.create({
-    itemName: 'Widget',
-    categoryExternalId: 'MISCSRV',
+    name: 'Widget',
     currencyCode: 'RON',
+    categoryExternalId: ItemCategory.GOODS_NONFOOD,
     measureUnitId: MeasureUnit.PIECE,
 });
-await keezApi.items.patch(newItemId, { isActive: false });
+await keezApi.items.patch(newItemId, { code: 'WDG-001' });
 ```
 
 ### Invoice lifecycle operations

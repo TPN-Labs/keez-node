@@ -9,5 +9,6 @@ export {
     KeezApiError,
     PaymentType,
     MeasureUnit,
+    ItemCategory,
     noopLogger,
 } from './dist/src/index.js';

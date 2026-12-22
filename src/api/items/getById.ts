@@ -4,7 +4,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
-import { ApiItemResponse, mapItem } from './mapItem';
+import { toItemResponse } from './itemMapper';
 
 interface GetItemByIdParams {
     readonly baseDomain: string;
@@ -19,17 +19,17 @@ interface GetItemByIdParams {
 export async function apiGetItemById(params: GetItemByIdParams): Promise<ItemResponse> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${params.itemId}`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${encodeURIComponent(params.itemId)}`;
 
     try {
-        const response = await client.get<ApiItemResponse>(url, {
+        const response = await client.get<ItemResponse>(url, {
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
             },
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
 
-        return mapItem(response.data);
+        return toItemResponse(response.data);
     } catch (error) {
         if (axios.isAxiosError(error)) {
             const errorMessage = error.response?.data || error.message;

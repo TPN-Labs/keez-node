@@ -1,11 +1,11 @@
 import axios, { AxiosInstance } from 'axios';
-import { AllItemsResponse, ItemFilterParams } from '@/dto/items';
+import { AllItemsResponse, ItemFilterParams, ItemResponse } from '@/dto/items';
 import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
 import { buildListQuery } from '@/helpers/buildListQuery';
-import { ApiItemResponse, mapItem } from './mapItem';
+import { toItemResponse } from './itemMapper';
 
 interface GetAllItemsParams {
     readonly baseDomain: string;
@@ -24,23 +24,27 @@ export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItem
 
     const { filterParams } = params;
     if (filterParams) {
-        url += buildListQuery(filterParams, [
-            { option: 'itemName', target: 'name[like]', value: filterParams.itemName },
-            { option: 'itemCode', target: 'code', value: filterParams.itemCode },
-            { option: 'isActive', target: 'isActive', value: filterParams.isActive },
-        ]);
+        const { name, code, categoryExternalId, currencyCode, isActive } = filterParams;
+        url += buildListQuery(
+            filterParams,
+            Object.entries({ name, code, categoryExternalId, currencyCode, isActive }).map(([property, value]) => ({
+                option: property,
+                target: `${property}[eq]`,
+                value,
+            }))
+        );
     }
 
     try {
-        const response = await client.get<ApiItemResponse[]>(url, {
+        const response = await client.get<ItemResponse[]>(url, {
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
             },
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
 
-        // Unlike invoices, items come as a bare array without any paging details.
-        const data = response.data.map(mapItem);
+        // Unlike invoices, items come as a bare array without any paging details
+        const data = response.data.map(toItemResponse);
         const first = filterParams?.offset ?? 0;
         const isPaginated = Boolean(filterParams?.offset || filterParams?.count);
 
