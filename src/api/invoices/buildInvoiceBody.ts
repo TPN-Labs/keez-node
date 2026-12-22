@@ -4,6 +4,7 @@ import { toPartnerBody } from '@/api/invoices/partnerMapper';
 import { toV2Invoice } from '@/api/invoices/toV2Invoice';
 import { buildCurrencyFields } from '@/helpers/invoiceCurrency';
 import { toDateNumber } from '@/helpers/invoiceDate';
+import { isBlank } from '@/helpers/isBlank';
 import { roundAmount } from '@/helpers/roundAmount';
 
 type LineAmounts = Partial<
@@ -22,9 +23,12 @@ type LineAmounts = Partial<
 >;
 type AmountOf = (line: LineAmounts) => number | undefined;
 
-/** Keez takes line amounts with 2 decimals. `Number` covers numeric strings, which database drivers often return. */
+/**
+ * Keez takes line amounts with 2 decimals. `Number` covers numeric strings, which database drivers often return,
+ * but turns a blank one into 0, so that counts as missing.
+ */
 function lineAmount(value: number | undefined): number | undefined {
-    return value == null ? value : roundAmount(Number(value));
+    return isBlank(value) ? undefined : roundAmount(Number(value));
 }
 
 function sumLines(lines: LineAmounts[], amountOf: AmountOf): number {

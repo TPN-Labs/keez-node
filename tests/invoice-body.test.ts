@@ -2,6 +2,8 @@ import { buildInvoiceBody } from '@/api/invoices/buildInvoiceBody';
 import { PaymentType } from '@/config/paymentType';
 import { InvoiceRequest } from '@/dto/createInvoiceRequest';
 import { InvoiceRequestV2 } from '@/dto/invoices';
+import { KeezValidationError } from '@/errors/KeezError';
+import { validateInvoice } from '@/helpers/validateInvoice';
 
 const amounts = {
     originalNetAmount: 482,
@@ -101,5 +103,34 @@ describe('buildInvoiceBody', () => {
 
         expect(body.netAmount).toBe(482);
         expect(body.invoiceDetails[0].netAmount).toBe(482);
+    });
+
+    it.each(['', '  '])('leaves out a blank v1 amount (%j) instead of sending 0', blank => {
+        const body = sent({ ...v1, netAmount: blank as unknown as number });
+
+        expect(body).not.toHaveProperty('netAmount');
+        expect(body.invoiceDetails[0]).not.toHaveProperty('netAmount');
+    });
+});
+
+describe('validateInvoice', () => {
+    const problemsOf = (invoice: InvoiceRequest) => {
+        try {
+            validateInvoice(invoice);
+            return [];
+        } catch (error) {
+            return (error as KeezValidationError).problems;
+        }
+    };
+
+    it.each(['originalNetAmount', 'originalVatAmount', 'netAmount', 'vatAmount', 'grossAmount', 'exciseAmount'])(
+        'reports an unreadable v1 %s once',
+        field => {
+            expect(problemsOf({ ...v1, [field]: '482,00' })).toEqual([`${field} must be a valid number`]);
+        }
+    );
+
+    it('accepts v1 amounts that are numeric strings or missing', () => {
+        expect(problemsOf({ ...v1, netAmount: '482.00', vatAmount: '' } as unknown as InvoiceRequest)).toEqual([]);
     });
 });
