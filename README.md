@@ -141,23 +141,42 @@ await keezApi.items.create(item);
 
 ### MeasureUnit Enum
 
+IDs follow the [Keez measure unit nomenclature](https://app.keez.ro/help/api/data_measure_unit.html) (there is no ID 21).
+
 | Value | Name | Description |
 |-------|------|-------------|
 | `1` | `PIECE` | Piece (Bucata) |
-| `2` | `KILOGRAM` | Kilogram |
-| `3` | `GRAM` | Gram |
-| `4` | `LITER` | Liter |
-| `5` | `METER` | Meter |
-| `6` | `SQUARE_METER` | Square meter |
-| `7` | `CUBIC_METER` | Cubic meter |
-| `8` | `HOUR` | Hour |
-| `9` | `DAY` | Day |
-| `10` | `MONTH` | Month |
-| `11` | `YEAR` | Year |
-| `12` | `SET` | Set |
-| `13` | `PACK` | Pack |
-| `14` | `BOX` | Box |
-| `15` | `SERVICE` | Service |
+| `2` | `MAN_MONTH` | Man-month (Luna om) |
+| `3` | `YEAR` | Year (An) |
+| `4` | `DAY` | Day (Zi) |
+| `5` | `HOUR` | Hour (Ora) |
+| `6` | `KILOGRAM` | Kilogram (Kilogram) |
+| `7` | `KILOMETER` | Kilometer (Kilometru) |
+| `8` | `KILOWATT_HOUR` | Kilowatt hour (Kilowatt ora) |
+| `9` | `KILOWATT` | Kilowatt (Kilowatt) |
+| `10` | `METER` | Meter (Metru) |
+| `11` | `LITER` | Liter (Litru) |
+| `12` | `MINUTE` | Minute (Minut) |
+| `13` | `MONTH` | Month (Luna) |
+| `14` | `SQUARE_METER` | Square meter (Metru patrat) |
+| `15` | `FLUID_OUNCE` | Fluid ounce (US) (Uncie de lichid (SUA)) |
+| `16` | `PAIR` | Pair (Pereche) |
+| `17` | `QUARTER` | Quarter (of a year) (Trimestru) |
+| `18` | `TONNE` | Tonne (metric) (Tona) |
+| `19` | `WEEK` | Week (Saptamana) |
+| `20` | `CUBIC_METER` | Cubic meter (Metru cub) |
+| `22` | `BOX` | Box (Cutie) |
+| `23` | `PAGE` | Page (Pagina) |
+| `24` | `ROLL` | Roll (Rola) |
+| `25` | `SHEET` | Sheet (Coala) |
+| `26` | `DRUM` | Drum (Tambur) |
+| `27` | `SET` | Set (Set) |
+
+> **Breaking change after 1.4.1:** up to and including 1.4.1, every `MeasureUnit` value except `PIECE` had the wrong ID, so Keez stored a different unit than the one requested (e.g. `HOUR` was stored as kilowatt hour). The API did not reject these requests.
+>
+> - Review items and invoices created with any unit other than `PIECE`.
+> - Replace stored or hardcoded numeric IDs that came from the old enum.
+> - `GRAM`, `PACK` and `SERVICE` were removed because Keez has no equivalent unit.
 
 ## TypeScript Types
 
