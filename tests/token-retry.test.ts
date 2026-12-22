@@ -10,7 +10,14 @@ const TOKEN_BODY = { access_token: 'token', expires_in: 3600, token_type: 'Beare
 type Reply = number | 'network';
 
 const createApi = (options: { maxRetries?: number; retryNonIdempotentRequests?: boolean } = {}) =>
-    new KeezApi({ applicationId: 'app', clientEid: 'client', secret: 'secret', live: false, ...options });
+    new KeezApi({
+        applicationId: 'app',
+        clientEid: 'client',
+        secret: 'secret',
+        live: false,
+        retryBaseDelayMs: 0,
+        ...options,
+    });
 
 /** Queues one token response per reply and records the body of every token request. */
 function mockToken(...replies: Reply[]) {
@@ -36,12 +43,7 @@ describe('token request retries', () => {
     beforeAll(() => nock.disableNetConnect());
     beforeEach(() => {
         nock.cleanAll();
-        // Skip the backoff; every other timer keeps its delay
-        const realSetTimeout = global.setTimeout;
-        jest.spyOn(global, 'setTimeout').mockImplementation(((fn: () => void, ms?: number, ...args: []) =>
-            realSetTimeout(fn, ms !== undefined && ms >= 1000 && ms <= 8000 ? 0 : ms, ...args)) as typeof setTimeout);
     });
-    afterEach(() => jest.restoreAllMocks());
     afterAll(() => {
         nock.cleanAll();
         nock.enableNetConnect();
