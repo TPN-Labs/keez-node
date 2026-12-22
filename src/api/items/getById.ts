@@ -4,6 +4,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { ApiItemResponse, mapItem } from './mapItem';
 
 interface GetItemByIdParams {
     readonly baseDomain: string;
@@ -13,22 +14,6 @@ interface GetItemByIdParams {
     readonly itemId: string;
     readonly httpClient?: AxiosInstance;
     readonly logger?: KeezLogger;
-}
-
-interface ApiItemResponse {
-    externalId: string;
-    itemName: string;
-    itemCode: string;
-    itemDescription: string;
-    measureUnitId: number;
-    measureUnitName: string;
-    unitPrice: number;
-    vatPercent: number;
-    vatCategoryCode: string;
-    vatExemptionReason: string;
-    isActive: boolean;
-    createdAt: number;
-    updatedAt: number;
 }
 
 export async function apiGetItemById(params: GetItemByIdParams): Promise<ItemResponse> {
@@ -44,22 +29,7 @@ export async function apiGetItemById(params: GetItemByIdParams): Promise<ItemRes
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
 
-        const item = response.data;
-        return {
-            externalId: item.externalId,
-            itemName: item.itemName,
-            itemCode: item.itemCode,
-            itemDescription: item.itemDescription,
-            measureUnitId: item.measureUnitId,
-            measureUnitName: item.measureUnitName,
-            unitPrice: item.unitPrice,
-            vatPercent: item.vatPercent,
-            vatCategoryCode: item.vatCategoryCode,
-            vatExemptionReason: item.vatExemptionReason,
-            isActive: item.isActive,
-            createdAt: item.createdAt,
-            updatedAt: item.updatedAt,
-        };
+        return mapItem(response.data);
     } catch (error) {
         if (axios.isAxiosError(error)) {
             const errorMessage = error.response?.data || error.message;

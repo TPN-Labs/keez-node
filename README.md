@@ -230,6 +230,31 @@ Text filter values cannot contain the separate word `and`, in any letter case: K
 | `isActive` | `boolean?` | Filter by active status |
 | `order` | `OrderBy<ItemOrderProperty>[]?` | Sort order, using Keez property names, e.g. `[{ property: 'name' }]` |
 
+### AllItemsResponse
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `first` / `last` | `number` | Position of the first and last returned item |
+| `recordsCount` | `number?` | Total matching items. Only set when neither `offset` nor `count` is used, because Keez does not report a total for items |
+| `data` | `ItemResponse[]` | The items |
+
+### ItemResponse
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `externalId` | `string` | Keez item ID |
+| `itemName` | `string` | Item name |
+| `itemCode` | `string?` | Item code |
+| `categoryExternalId` | `string` | Category ID |
+| `categoryName` | `string` | Category name |
+| `currencyCode` | `string` | Currency code |
+| `measureUnitId` | `number` | Measure unit |
+| `unitPrice` | `number?` | Price on the last invoice that used the item; absent if it was never invoiced |
+| `isActive` | `boolean` | Whether the item is active |
+| `isStockable` | `boolean` | Whether the item can be stocked |
+| `hasExcise` | `boolean?` | Whether excise applies |
+| `exciseValue` | `number?` | Excise value |
+
 ### SendInvoiceEmailParams
 
 | Property | Type | Description |

@@ -173,28 +173,20 @@ describe('Filter Parameters Tests', () => {
     });
 
     describe('Item Filter Parameters', () => {
-        const mockItemsResponse = {
-            first: 0,
-            last: 0,
-            recordsCount: 1,
-            data: [
-                {
-                    externalId: 'item-1',
-                    itemName: 'Test Item',
-                    itemCode: 'TI001',
-                    itemDescription: 'Test description',
-                    measureUnitId: 1,
-                    measureUnitName: 'Bucata',
-                    unitPrice: 100,
-                    vatPercent: 19,
-                    vatCategoryCode: 'S',
-                    vatExemptionReason: '',
-                    isActive: true,
-                    createdAt: 1700000000000,
-                    updatedAt: 1700000000000,
-                },
-            ],
-        };
+        const mockItemsResponse = [
+            {
+                externalId: 'item-1',
+                name: 'Test Item',
+                code: 'TI001',
+                categoryExternalId: 'ITSRV',
+                categoryName: 'Servicii it si similare',
+                currencyCode: 'RON',
+                measureUnitId: 1,
+                lastPrice: 100,
+                isActive: true,
+                isStockable: false,
+            },
+        ];
 
         it('should filter items by itemName', async () => {
             nock(baseDomain)
@@ -227,10 +219,7 @@ describe('Filter Parameters Tests', () => {
         });
 
         it('should filter inactive items', async () => {
-            const inactiveItemsResponse = {
-                ...mockItemsResponse,
-                data: [{ ...mockItemsResponse.data[0], isActive: false }],
-            };
+            const inactiveItemsResponse = [{ ...mockItemsResponse[0], isActive: false }];
 
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/items`)

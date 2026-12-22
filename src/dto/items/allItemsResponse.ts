@@ -17,6 +17,10 @@ export interface ItemFilterParams extends PaginationParams {
 export interface AllItemsResponse {
     readonly first: number;
     readonly last: number;
-    readonly recordsCount: number;
+    /**
+     * Total number of matching items. Set only when neither `offset` nor `count`
+     * is used: Keez does not report a total for items, so a page cannot tell.
+     */
+    readonly recordsCount?: number;
     readonly data: ItemResponse[];
 }

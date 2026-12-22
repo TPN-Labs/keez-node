@@ -32,84 +32,85 @@ describe('Keez API Items', () => {
         nock.cleanAll();
     });
 
+    // Shape returned by Keez staging for both the list and the single item.
+    const apiItem = {
+        externalId: 'item-1',
+        name: 'Test Item 1',
+        code: 'TI001',
+        categoryExternalId: 'ITSRV',
+        categoryName: 'Servicii it si similare',
+        currencyCode: 'RON',
+        measureUnitId: 1,
+        lastPrice: 100,
+        isActive: true,
+        isStockable: false,
+    };
+    const expectedItem = {
+        externalId: 'item-1',
+        itemName: 'Test Item 1',
+        itemCode: 'TI001',
+        categoryExternalId: 'ITSRV',
+        categoryName: 'Servicii it si similare',
+        currencyCode: 'RON',
+        measureUnitId: 1,
+        unitPrice: 100,
+        isActive: true,
+        isStockable: false,
+    };
+
     describe('getAllItems', () => {
-        it('should fetch all items without filters', async () => {
-            const mockItems = {
+        it('should map the bare array returned by Keez', async () => {
+            nock(baseDomain)
+                .get(`/api/v1.0/public-api/${clientEid}/items`)
+                .reply(200, [apiItem, { ...apiItem, externalId: 'item-2', hasExcise: true, exciseValue: 1.5 }]);
+
+            const result = await keezApi.getAllItems();
+
+            expect(result).toEqual({
                 first: 0,
                 last: 1,
                 recordsCount: 2,
-                data: [
-                    {
-                        externalId: 'item-1',
-                        itemName: 'Test Item 1',
-                        itemCode: 'TI001',
-                        itemDescription: 'Test description',
-                        measureUnitId: 1,
-                        measureUnitName: 'Bucata',
-                        unitPrice: 100,
-                        vatPercent: 19,
-                        vatCategoryCode: 'S',
-                        vatExemptionReason: '',
-                        isActive: true,
-                        createdAt: 1700000000000,
-                        updatedAt: 1700000000000,
-                    },
-                ],
-            };
+                data: [expectedItem, { ...expectedItem, externalId: 'item-2', hasExcise: true, exciseValue: 1.5 }],
+            });
+        });
 
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/items`)
-                .reply(200, mockItems);
+        it('should leave unitPrice undefined for items that were never invoiced', async () => {
+            const { lastPrice: _lastPrice, ...neverInvoiced } = apiItem;
+            nock(baseDomain).get(`/api/v1.0/public-api/${clientEid}/items`).reply(200, [neverInvoiced]);
 
             const result = await keezApi.getAllItems();
-            expect(result.recordsCount).toBe(2);
-            expect(result.data).toHaveLength(1);
+
             expect(result.data[0].itemName).toBe('Test Item 1');
+            expect(result.data[0].unitPrice).toBeUndefined();
         });
 
-        it('should fetch items with pagination', async () => {
-            const mockItems = {
-                first: 10,
-                last: 19,
-                recordsCount: 50,
-                data: [],
-            };
+        it('should return an empty list', async () => {
+            nock(baseDomain).get(`/api/v1.0/public-api/${clientEid}/items`).reply(200, []);
 
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/items`)
-                .query({ offset: '10', count: '10' })
-                .reply(200, mockItems);
-
-            const result = await keezApi.getAllItems({ offset: 10, count: 10 });
-            expect(result.first).toBe(10);
+            await expect(keezApi.getAllItems()).resolves.toEqual({ first: 0, last: -1, recordsCount: 0, data: [] });
         });
+
+        it.each([{ offset: 10, count: 1 }, { offset: 10 }, { count: 1 }])(
+            'should not report a total for the paginated request %j',
+            async pagination => {
+                nock(baseDomain)
+                    .get(`/api/v1.0/public-api/${clientEid}/items`)
+                    .query(pagination)
+                    .reply(200, [apiItem]);
+
+                const result = await keezApi.getAllItems(pagination);
+
+                const first = pagination.offset ?? 0;
+                expect(result).toEqual({ first, last: first, recordsCount: undefined, data: [expectedItem] });
+            }
+        );
     });
 
     describe('getItemByExternalId', () => {
-        it('should fetch a single item by ID', async () => {
-            const mockItem = {
-                externalId: 'item-123',
-                itemName: 'Test Item',
-                itemCode: 'TI001',
-                itemDescription: 'Test description',
-                measureUnitId: 1,
-                measureUnitName: 'Bucata',
-                unitPrice: 100,
-                vatPercent: 19,
-                vatCategoryCode: 'S',
-                vatExemptionReason: '',
-                isActive: true,
-                createdAt: 1700000000000,
-                updatedAt: 1700000000000,
-            };
+        it('should map a single item', async () => {
+            nock(baseDomain).get(`/api/v1.0/public-api/${clientEid}/items/item-1`).reply(200, apiItem);
 
-            nock(baseDomain)
-                .get(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200, mockItem);
-
-            const result = await keezApi.getItemByExternalId('item-123');
-            expect(result.externalId).toBe('item-123');
-            expect(result.itemName).toBe('Test Item');
+            await expect(keezApi.getItemByExternalId('item-1')).resolves.toEqual(expectedItem);
         });
     });
 
