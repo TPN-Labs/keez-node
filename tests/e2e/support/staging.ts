@@ -82,6 +82,7 @@ async function fetchRaw(path: string): Promise<unknown> {
     } catch (error) {
         // The axios error is left out on purpose: it holds the token
         const reason = axios.isAxiosError(error) ? (error.response?.status ?? error.code) : 'unexpected error';
+        // eslint-disable-next-line preserve-caught-error
         throw new Error(`Reading the raw response failed: ${reason}`);
     }
 }

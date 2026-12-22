@@ -18,14 +18,12 @@ describe('Edge Cases and Response Variations Tests', () => {
     });
 
     beforeEach(() => {
-        nock(baseDomain)
-            .post('/idp/connect/token')
-            .reply(200, {
-                access_token: 'test-token',
-                expires_in: 3600,
-                token_type: 'Bearer',
-                scope: 'public-api',
-            });
+        nock(baseDomain).post('/idp/connect/token').reply(200, {
+            access_token: 'test-token',
+            expires_in: 3600,
+            token_type: 'Bearer',
+            scope: 'public-api',
+        });
     });
 
     afterEach(() => {
@@ -43,9 +41,7 @@ describe('Edge Cases and Response Variations Tests', () => {
         });
 
         it('should return SUBMITTED when neither uploadIndex nor externalId is present', async () => {
-            nock(baseDomain)
-                .post(`/api/v1.0/public-api/${clientEid}/invoices/efactura/submitted`)
-                .reply(200, {});
+            nock(baseDomain).post(`/api/v1.0/public-api/${clientEid}/invoices/efactura/submitted`).reply(200, {});
 
             const result = await keezApi.submitInvoiceToEfactura('inv-123');
             expect(result).toBe('SUBMITTED');
@@ -63,9 +59,7 @@ describe('Edge Cases and Response Variations Tests', () => {
 
     describe('Create Item with Optional Fields', () => {
         it('should create item with all optional fields', async () => {
-            nock(baseDomain)
-                .post(`/api/v1.0/public-api/${clientEid}/items`)
-                .reply(201, { externalId: 'new-item-id' });
+            nock(baseDomain).post(`/api/v1.0/public-api/${clientEid}/items`).reply(201, { externalId: 'new-item-id' });
 
             const result = await keezApi.createItem({
                 name: 'Full Item',
@@ -98,9 +92,7 @@ describe('Edge Cases and Response Variations Tests', () => {
 
     describe('Update Invoice with Optional Fields', () => {
         it('should update invoice with vatOnCollection', async () => {
-            nock(baseDomain)
-                .put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`)
-                .reply(200);
+            nock(baseDomain).put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200);
 
             await expect(
                 keezApi.updateInvoice('inv-123', {
@@ -140,9 +132,7 @@ describe('Edge Cases and Response Variations Tests', () => {
         });
 
         it('should update invoice with exchangeRate and notes', async () => {
-            nock(baseDomain)
-                .put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`)
-                .reply(200);
+            nock(baseDomain).put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200);
 
             await expect(
                 keezApi.updateInvoice('inv-123', {
@@ -193,9 +183,7 @@ describe('Edge Cases and Response Variations Tests', () => {
 
     describe('Update Item with All Fields', () => {
         it('should update item with all optional fields', async () => {
-            nock(baseDomain)
-                .put(`/api/v1.0/public-api/${clientEid}/items/item-123`)
-                .reply(200);
+            nock(baseDomain).put(`/api/v1.0/public-api/${clientEid}/items/item-123`).reply(200);
 
             await expect(
                 keezApi.updateItem('item-123', {
@@ -279,9 +267,7 @@ describe('Edge Cases and Response Variations Tests', () => {
         };
 
         it('should update invoice with CASH payment type', async () => {
-            nock(baseDomain)
-                .put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`)
-                .reply(200);
+            nock(baseDomain).put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200);
 
             await expect(
                 keezApi.updateInvoice('inv-123', {
@@ -292,9 +278,7 @@ describe('Edge Cases and Response Variations Tests', () => {
         });
 
         it('should update invoice with CARD payment type', async () => {
-            nock(baseDomain)
-                .put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`)
-                .reply(200);
+            nock(baseDomain).put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200);
 
             await expect(
                 keezApi.updateInvoice('inv-123', {
@@ -305,9 +289,7 @@ describe('Edge Cases and Response Variations Tests', () => {
         });
 
         it('should update invoice with HOLIDAY_VOUCHER_TICKET payment type', async () => {
-            nock(baseDomain)
-                .put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`)
-                .reply(200);
+            nock(baseDomain).put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200);
 
             await expect(
                 keezApi.updateInvoice('inv-123', {
@@ -318,9 +300,7 @@ describe('Edge Cases and Response Variations Tests', () => {
         });
 
         it('should update invoice with CASH_ON_DELIVERY payment type', async () => {
-            nock(baseDomain)
-                .put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`)
-                .reply(200);
+            nock(baseDomain).put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200);
 
             await expect(
                 keezApi.updateInvoice('inv-123', {
@@ -331,9 +311,7 @@ describe('Edge Cases and Response Variations Tests', () => {
         });
 
         it('should update invoice with HOLIDAY_VOUCHER_CARD payment type', async () => {
-            nock(baseDomain)
-                .put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`)
-                .reply(200);
+            nock(baseDomain).put(`/api/v1.0/public-api/${clientEid}/invoices/inv-123`).reply(200);
 
             await expect(
                 keezApi.updateInvoice('inv-123', {
@@ -346,9 +324,7 @@ describe('Edge Cases and Response Variations Tests', () => {
 
     describe('Item with Various Measure Units', () => {
         it('should create item with KILOGRAM measure unit', async () => {
-            nock(baseDomain)
-                .post(`/api/v1.0/public-api/${clientEid}/items`)
-                .reply(201, { externalId: 'kg-item-id' });
+            nock(baseDomain).post(`/api/v1.0/public-api/${clientEid}/items`).reply(201, { externalId: 'kg-item-id' });
 
             const result = await keezApi.createItem({
                 name: 'Bulk Item',
@@ -391,9 +367,7 @@ describe('Edge Cases and Response Variations Tests', () => {
         });
 
         it('should create item with SQUARE_METER measure unit', async () => {
-            nock(baseDomain)
-                .post(`/api/v1.0/public-api/${clientEid}/items`)
-                .reply(201, { externalId: 'sqm-item-id' });
+            nock(baseDomain).post(`/api/v1.0/public-api/${clientEid}/items`).reply(201, { externalId: 'sqm-item-id' });
 
             const result = await keezApi.createItem({
                 name: 'Floor Item',
@@ -406,9 +380,7 @@ describe('Edge Cases and Response Variations Tests', () => {
         });
 
         it('should create item with HOUR measure unit', async () => {
-            nock(baseDomain)
-                .post(`/api/v1.0/public-api/${clientEid}/items`)
-                .reply(201, { externalId: 'hour-item-id' });
+            nock(baseDomain).post(`/api/v1.0/public-api/${clientEid}/items`).reply(201, { externalId: 'hour-item-id' });
 
             const result = await keezApi.createItem({
                 name: 'Service Item',
@@ -421,9 +393,7 @@ describe('Edge Cases and Response Variations Tests', () => {
         });
 
         it('should create item with DAY measure unit', async () => {
-            nock(baseDomain)
-                .post(`/api/v1.0/public-api/${clientEid}/items`)
-                .reply(201, { externalId: 'day-item-id' });
+            nock(baseDomain).post(`/api/v1.0/public-api/${clientEid}/items`).reply(201, { externalId: 'day-item-id' });
 
             const result = await keezApi.createItem({
                 name: 'Rental Item',

@@ -62,9 +62,8 @@ describe('KeezTransport', () => {
     });
 
     it.each(['post', 'put', 'patch', 'delete'] as const)('sends the body of a %s as JSON', async method => {
-        nock(STAGING, { reqheaders: { 'content-type': 'application/json' } })
-            [method](`${API}/my%20client/items/id-1`, { name: 'x' })
-            .reply(200, {});
+        const scope = nock(STAGING, { reqheaders: { 'content-type': 'application/json' } });
+        scope[method](`${API}/my%20client/items/id-1`, { name: 'x' }).reply(200, {});
 
         await expect(createTransport().startCall()({ ...getItem, method, body: { name: 'x' } })).resolves.toMatchObject(
             { status: 200 }

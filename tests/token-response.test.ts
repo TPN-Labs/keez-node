@@ -115,7 +115,9 @@ describe('token response', () => {
                     httpClient: axios,
                     logger: noopLogger,
                 })
-            ).rejects.toThrow('Unexpected token response: access_token is missing or not a string (HTTP status unknown)');
+            ).rejects.toThrow(
+                'Unexpected token response: access_token is missing or not a string (HTTP status unknown)'
+            );
         } finally {
             axios.interceptors.response.eject(interceptor);
         }
