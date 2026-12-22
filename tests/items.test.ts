@@ -1,4 +1,6 @@
 import nock from 'nock';
+import recordedItems from './fixtures/staging/item-list.json';
+import recordedItem from './fixtures/staging/item.json';
 import { KeezApi } from '@/keezApi';
 import { ItemCategory } from '@/config/itemCategory';
 import { MeasureUnit } from '@/config/measureUnit';
@@ -63,14 +65,13 @@ describe('Keez API Items', () => {
 
     describe('getAllItems', () => {
         it('should map the bare array returned by Keez', async () => {
-            const inactive = { ...keezItem, externalId: 'item-2', isActive: false };
-            nock(baseDomain).get(itemsPath).reply(200, [keezItem, inactive]);
+            nock(baseDomain).get(itemsPath).reply(200, recordedItems);
 
             await expect(keezApi.getAllItems()).resolves.toEqual({
                 first: 0,
-                last: 1,
-                recordsCount: 2,
-                data: [keezItem, inactive],
+                last: 0,
+                recordsCount: 1,
+                data: recordedItems,
             });
         });
 
@@ -94,6 +95,12 @@ describe('Keez API Items', () => {
     });
 
     describe('getItemByExternalId', () => {
+        it('should return an item as staging sends it', async () => {
+            nock(baseDomain).get(`${itemsPath}/item-1`).reply(200, recordedItem);
+
+            await expect(keezApi.getItemByExternalId('item-1')).resolves.toEqual(recordedItem);
+        });
+
         it('should return every documented item field', async () => {
             nock(baseDomain).get(`${itemsPath}/${keezItem.externalId}`).reply(200, keezItem);
 

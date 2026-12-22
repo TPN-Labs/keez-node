@@ -1,5 +1,7 @@
 import axios from 'axios';
 import nock from 'nock';
+import recordedList from './fixtures/invoice-list.json';
+import recordedInvoice from './fixtures/invoice-ron-eur-storno.json';
 import { KeezApi } from '@/keezApi';
 import { apiGenerateToken } from '@/api/authorise';
 import { apiGetAllInvoices } from '@/api/invoices/getAll';
@@ -98,54 +100,18 @@ describe('apiGetAllInvoices', () => {
     });
 
     test('should get all invoices successfully', async () => {
-        const mockResponse = {
-            first: 0,
-            last: 1,
-            recordsCount: 2,
-            data: [
-                {
-                    externalId: 'invoice-1',
-                    series: 'PDI',
-                    number: 1,
-                    documentDate: 20230423,
-                    dueDate: 20230430,
-                    status: 'Draft',
-                    clientName: 'Test Client',
-                    partnerName: 'Test Partner',
-                    currencyCode: 'RON',
-                    referenceCurrencyCode: 'RON',
-                    netAmount: 100,
-                    vatAmount: 19,
-                    grossAmount: 119,
-                },
-                {
-                    externalId: 'invoice-2',
-                    series: 'PDI',
-                    number: 2,
-                    documentDate: 20230424,
-                    dueDate: 20230501,
-                    status: 'Valid',
-                    clientName: 'Test Client 2',
-                    partnerName: 'Test Partner 2',
-                    currencyCode: 'EUR',
-                    referenceCurrencyCode: 'RON',
-                    netAmount: 200,
-                    vatAmount: 38,
-                    grossAmount: 238,
-                },
-            ],
-        };
-
         nock(STAGING_DOMAIN)
             .get('/api/v1.0/public-api/test-client-eid/invoices')
-            .reply(200, mockResponse);
+            .reply(200, recordedList);
 
         const result = await apiGetAllInvoices(startTestCall());
 
-        expect(result.recordsCount).toBe(2);
-        expect(result.data).toHaveLength(2);
-        expect(result.data[0].externalId).toBe('invoice-1');
-        expect(result.data[1].externalId).toBe('invoice-2');
+        expect(result.recordsCount).toBe(3);
+        expect(result.data.map(({ externalId }) => externalId)).toEqual([
+            '00000000000000000000000000000001',
+            '00000000000000000000000000000002',
+            '00000000000000000000000000000003',
+        ]);
     });
 
     test('should return empty array when no invoices exist', async () => {
@@ -181,78 +147,18 @@ describe('apiGetInvoiceByExternalId', () => {
     });
 
     test('should get invoice by external ID successfully', async () => {
-        const mockResponse = {
-            currencyCode: 'RON',
-            discountGrossValue: 0,
-            discountNetValue: 0,
-            discountVatValue: 0,
-            discountValueOnNet: false,
-            exciseAmount: 0,
-            comments: 'PO 4711',
-            documentDate: 20230423,
-            dueDate: 20230430,
-            exchangeRate: 1,
-            grossAmount: 119,
-            netAmount: 100,
-            number: 1,
-            originalNetAmount: 100,
-            originalVatAmount: 19,
-            partner: {
-                addressDetails: 'Test Address',
-                cityName: 'Bucharest',
-                countryCode: 'RO',
-                countryName: 'Romania',
-                countyCode: 'RO-B',
-                countyName: 'Bucharest',
-                identificationNumber: '12345678',
-                isLegalPerson: false,
-                partnerName: 'Test Partner',
-            },
-            invoiceDetails: [
-                {
-                    discountGrossValue: 0,
-                    discountNetValue: 0,
-                    discountVatValue: 0,
-                    discountValueOnNet: false,
-                    grossAmount: 119,
-                    itemCode: 'ITEM-001',
-                    itemDescription: 'Test Item',
-                    itemExternalId: 'item-ext-1',
-                    itemName: 'Test Item Name',
-                    measureUnitId: 1,
-                    netAmount: 100,
-                    originalNetAmount: 100,
-                    originalVatAmount: 19,
-                    quantity: 1,
-                    unMeasureUnit: 'buc',
-                    unVatCategory: 'S',
-                    unVatExemptionReason: '',
-                    unitPrice: 100,
-                    vatAmount: 19,
-                    vatPercent: 19,
-                    exciseAmount: 0,
-                },
-            ],
-            paymentTypeId: 3,
-            referenceCurrencyCode: 'RON',
-            series: 'PDI',
-            status: 'Draft',
-            vatAmount: 19,
-            vatOnCollection: false,
-        };
-
         nock(STAGING_DOMAIN)
             .get('/api/v1.0/public-api/test-client-eid/invoices/invoice-ext-1')
-            .reply(200, mockResponse);
+            .reply(200, recordedInvoice);
 
         const result = await apiGetInvoiceByExternalId(startTestCall(), 'invoice-ext-1');
 
-        expect(result.grossAmount).toBe(119);
-        expect(result.partner.partnerName).toBe('Test Partner');
+        expect(result.grossAmount).toBe(-6050);
+        expect(result.partner.partnerName).toBe('TEST PARTNER SRL');
         expect(result.items).toHaveLength(1);
-        expect(result.items[0].itemName).toBe('Test Item Name');
-        expect(result.items[0].itemDescription).toBe('Test Item');
-        expect(result.comments).toBe('PO 4711');
+        expect(result.items[0].itemName).toBe('Test item');
+        expect(result.items[0].itemDescription).toBe('Test item description');
+        expect(result.comments).toBe('Test comment');
     });
 
     test('should throw KeezApiError when invoice not found', async () => {

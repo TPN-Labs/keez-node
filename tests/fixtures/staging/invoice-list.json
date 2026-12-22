@@ -1,0 +1,24 @@
+{
+    "data": [
+        {
+            "clientName": "<clientName>",
+            "currencyCode": "RON",
+            "documentDate": 20261222,
+            "dueDate": 20261222,
+            "externalId": "INVOICE_EXTERNAL_ID",
+            "grossAmount": 181.5,
+            "isStorno": false,
+            "netAmount": 150,
+            "number": 1,
+            "partnerName": "<partnerName>",
+            "referenceCurrencyCode": "RON",
+            "remainingAmount": 181.5,
+            "series": "SERIE",
+            "status": "Valid",
+            "vatAmount": 31.5
+        }
+    ],
+    "first": 0,
+    "last": 0,
+    "recordsCount": 1
+}

@@ -27,12 +27,12 @@
         "prepublishOnly": "npm test && npm run lint",
         "preversion": "npm run lint",
         "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.cjs",
-        "test:ci": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage --ci --maxWorkers=2",
-        "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
-        "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testPathPatterns=e2e",
-        "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testPathPatterns=integration",
-        "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testPathPatterns=unit",
-        "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
+        "test:ci": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.cjs --coverage --ci --maxWorkers=2",
+        "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.cjs --coverage",
+        "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.e2e.config.cjs",
+        "test:e2e:record": "KEEZ_E2E_RECORD=1 npm run test:e2e",
+        "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.cjs --testPathPatterns=integration",
+        "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.cjs --watch",
         "version": "npm run format && git add -A src"
     },
     "repository": {

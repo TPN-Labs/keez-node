@@ -1,0 +1,37 @@
+{
+    "series": "SERIE",
+    "documentDate": 20260328,
+    "dueDate": 20260328,
+    "vatOnCollection": false,
+    "currencyCode": "RON",
+    "originalNetAmount": -100,
+    "originalVatAmount": -21,
+    "netAmount": -100,
+    "vatAmount": -21,
+    "grossAmount": -121,
+    "paymentTypeId": 3,
+    "storno": {
+        "series": "SERIE",
+        "number": "10",
+        "date": "20240215"
+    },
+    "partner": {
+        "isLegalPerson": true,
+        "partnerName": "DIGITAL KEEZ SRL",
+        "identificationNumber": "37888790"
+    },
+    "invoiceDetails": [
+        {
+            "itemExternalId": "ITEM_EXTERNAL_ID",
+            "measureUnitId": 1,
+            "quantity": -2,
+            "unitPrice": 50,
+            "originalNetAmount": -100,
+            "originalVatAmount": -21,
+            "netAmount": -100,
+            "vatAmount": -21,
+            "grossAmount": -121,
+            "vatPercent": 21
+        }
+    ]
+}

@@ -17,6 +17,7 @@
       "@/*": ["./src/*"]
     },
     "esModuleInterop": true,
+    "resolveJsonModule": true,
     "noImplicitAny": true,
     "strictNullChecks": true,
     "strictPropertyInitialization": true,

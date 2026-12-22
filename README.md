@@ -1013,6 +1013,8 @@ try {
 
 Contributions, issues and feature requests are welcome!
 
+### Tests
+
 Running the tests requires Node.js 24.9 or newer, which is more than the package itself needs. With [nvm](https://github.com/nvm-sh/nvm), `nvm install` picks the version from `.nvmrc`:
 
 ```bash
@@ -1020,6 +1022,14 @@ nvm install
 npm ci
 npm test
 ```
+
+Two more suites run against Keez staging and need `KEEZ_STAGING_APP_ID`, `KEEZ_STAGING_CLIENT_EID` and `KEEZ_STAGING_SECRET`:
+
+| Command | What it does |
+|---------|--------------|
+| `npm run test:e2e` | Contract suite: creates its own items and invoices, then deactivates, cancels or deletes them. Fails when the fields of a response differ from `tests/fixtures/staging`. Sends one email, to `KEEZ_STAGING_EMAIL_TO` or a reserved `example.com` address. Runs every night and before each release |
+| `npm run test:e2e:record` | The same suite, but it rewrites `tests/fixtures/staging`. Commit the result after checking the diff |
+| `npm run test:integration` | Read-only checks on the existing data of the account, which has to be varied. Not run in CI: a failure can print that data |
 
 ## License
 

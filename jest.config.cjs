@@ -25,9 +25,11 @@ module.exports = {
     // Left out rather than skipped inside the file: Jest does not run `afterAll`
     // when every test is skipped, so jest.setup.ts would not restore nock and the
     // stale patch would break the test files that run next in the same worker.
+    // tests/e2e writes to staging and has its own config, jest.e2e.config.cjs.
     testPathIgnorePatterns: [
         '/node_modules/',
         '<rootDir>/tests/support/',
+        '/tests/e2e/',
         ...(hasStagingCredentials ? [] : ['\\.integration\\.test\\.ts$']),
     ],
     modulePathIgnorePatterns: ['<rootDir>/dist/'],
