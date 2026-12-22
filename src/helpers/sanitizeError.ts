@@ -1,4 +1,5 @@
 import axios, { AxiosError } from 'axios';
+import { decodeBody } from '@/helpers/decodeBody';
 
 /**
  * Axios errors carry the whole request: the token call has the API secret in its body, and
@@ -15,7 +16,7 @@ export function sanitizeError(error: unknown): unknown {
         code: axiosError.code,
         method: axiosError.config?.method?.toUpperCase(),
         url: axiosError.config?.url,
-        responseData: axiosError.response?.data,
+        responseData: decodeBody(axiosError.response?.data),
     };
 }
 

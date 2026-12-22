@@ -9,7 +9,7 @@ import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getCurrentDateNumber } from '@/helpers/currentDate';
 import { toPartnerBody } from '@/api/invoices/partnerMapper';
 import { buildV1CurrencyFields } from '@/helpers/invoiceCurrency';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid } from '@/helpers/encodePathId';
 
 interface CreateInvoiceParams {
@@ -92,6 +92,6 @@ export async function apiCreateInvoice(params: CreateInvoiceParams): Promise<str
             log.error(`Error creating invoice: ${errorMessage}`);
             throw new KeezApiError(`Failed to create invoice: ${errorMessage}`, error.response?.status, error);
         }
-        throw new KeezApiError(`Failed to create invoice: ${safeStringify(error)}`, undefined, error);
+        throw new KeezApiError(`Failed to create invoice: ${getErrorMessage(error)}`, undefined, error);
     }
 }

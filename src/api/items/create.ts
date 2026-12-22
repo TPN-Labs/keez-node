@@ -3,7 +3,7 @@ import { CreateItemRequest } from '@/dto/items';
 import { KeezApiError, KeezError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 import { toItemBody } from './itemMapper';
 
@@ -79,9 +79,9 @@ function requestConfig(params: CreateItemParams) {
 function toCreateError(params: CreateItemParams, error: unknown): KeezApiError {
     if (axios.isAxiosError(error)) {
         const log = params.logger ?? noopLogger;
-        const errorMessage = error.response?.data || error.message;
-        log.error(`Error creating item: ${safeStringify(errorMessage)}`);
-        return new KeezApiError(`Failed to create item: ${safeStringify(errorMessage)}`, error.response?.status, error);
+        const errorMessage = getErrorMessage(error);
+        log.error(`Error creating item: ${errorMessage}`);
+        return new KeezApiError(`Failed to create item: ${errorMessage}`, error.response?.status, error);
     }
-    return new KeezApiError(`Failed to create item: ${safeStringify(error)}`, undefined, error);
+    return new KeezApiError(`Failed to create item: ${getErrorMessage(error)}`, undefined, error);
 }

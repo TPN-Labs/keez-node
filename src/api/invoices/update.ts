@@ -4,7 +4,7 @@ import { buildV2Body } from '@/api/invoices/buildV2Body';
 import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 
 interface UpdateInvoiceParams {
@@ -35,14 +35,10 @@ export async function apiUpdateInvoice(params: UpdateInvoiceParams): Promise<voi
         });
     } catch (error) {
         if (axios.isAxiosError(error)) {
-            const errorMessage = error.response?.data || error.message;
-            log.error(`Error updating invoice (${params.invoiceId}): ${safeStringify(errorMessage)}`);
-            throw new KeezApiError(
-                `Failed to update invoice: ${safeStringify(errorMessage)}`,
-                error.response?.status,
-                error
-            );
+            const errorMessage = getErrorMessage(error);
+            log.error(`Error updating invoice (${params.invoiceId}): ${errorMessage}`);
+            throw new KeezApiError(`Failed to update invoice: ${errorMessage}`, error.response?.status, error);
         }
-        throw new KeezApiError(`Failed to update invoice: ${safeStringify(error)}`, undefined, error);
+        throw new KeezApiError(`Failed to update invoice: ${getErrorMessage(error)}`, undefined, error);
     }
 }

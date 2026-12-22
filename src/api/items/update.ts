@@ -3,7 +3,7 @@ import { UpdateItemRequest } from '@/dto/items';
 import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 import { toItemBody } from './itemMapper';
 
@@ -35,14 +35,10 @@ export async function apiUpdateItem(params: UpdateItemParams): Promise<void> {
         });
     } catch (error) {
         if (axios.isAxiosError(error)) {
-            const errorMessage = error.response?.data || error.message;
-            log.error(`Error updating item (${params.itemId}): ${safeStringify(errorMessage)}`);
-            throw new KeezApiError(
-                `Failed to update item: ${safeStringify(errorMessage)}`,
-                error.response?.status,
-                error
-            );
+            const errorMessage = getErrorMessage(error);
+            log.error(`Error updating item (${params.itemId}): ${errorMessage}`);
+            throw new KeezApiError(`Failed to update item: ${errorMessage}`, error.response?.status, error);
         }
-        throw new KeezApiError(`Failed to update item: ${safeStringify(error)}`, undefined, error);
+        throw new KeezApiError(`Failed to update item: ${getErrorMessage(error)}`, undefined, error);
     }
 }

@@ -4,7 +4,7 @@ import { MeasureUnit } from '@/config/measureUnit';
 import { KeezApiError, KeezError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 import { apiGetItemById } from './getById';
 import { toItemBody } from './itemMapper';
@@ -47,14 +47,10 @@ export async function apiPatchItem(params: PatchItemParams): Promise<void> {
         });
     } catch (error) {
         if (axios.isAxiosError(error)) {
-            const errorMessage = error.response?.data || error.message;
-            log.error(`Error patching item (${params.itemId}): ${safeStringify(errorMessage)}`);
-            throw new KeezApiError(
-                `Failed to patch item: ${safeStringify(errorMessage)}`,
-                error.response?.status,
-                error
-            );
+            const errorMessage = getErrorMessage(error);
+            log.error(`Error patching item (${params.itemId}): ${errorMessage}`);
+            throw new KeezApiError(`Failed to patch item: ${errorMessage}`, error.response?.status, error);
         }
-        throw new KeezApiError(`Failed to patch item: ${safeStringify(error)}`, undefined, error);
+        throw new KeezApiError(`Failed to patch item: ${getErrorMessage(error)}`, undefined, error);
     }
 }

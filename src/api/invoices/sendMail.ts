@@ -3,7 +3,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { SendInvoiceEmailParams } from '@/dto/invoices';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage } from '@/helpers/errorMessage';
 import { requireId } from '@/helpers/requireId';
 
 interface SendInvoiceParams {
@@ -58,14 +58,10 @@ export async function apiSendInvoice(params: SendInvoiceParams): Promise<string>
         return 'SENT';
     } catch (error) {
         if (axios.isAxiosError(error)) {
-            const errorMessage = error.response?.data || error.message;
-            log.error(`Error sending invoice email (id: ${params.invoiceId}): ${safeStringify(errorMessage)}`);
-            throw new KeezApiError(
-                `Failed to send invoice email: ${safeStringify(errorMessage)}`,
-                error.response?.status,
-                error
-            );
+            const errorMessage = getErrorMessage(error);
+            log.error(`Error sending invoice email (id: ${params.invoiceId}): ${errorMessage}`);
+            throw new KeezApiError(`Failed to send invoice email: ${errorMessage}`, error.response?.status, error);
         }
-        throw new KeezApiError(`Failed to send invoice email: ${safeStringify(error)}`, undefined, error);
+        throw new KeezApiError(`Failed to send invoice email: ${getErrorMessage(error)}`, undefined, error);
     }
 }

@@ -7,7 +7,7 @@ import { safeStringify } from '@/helpers/safeStringify';
  */
 export function requireId(id: unknown, label = 'external ID'): string {
     if (typeof id !== 'string' || id === '') {
-        throw new KeezError(`Invalid ${label}: ${safeStringify(id)}`);
+        throw new KeezError(`Invalid ${label}: ${id === '' ? '""' : safeStringify(id)}`);
     }
     return id;
 }

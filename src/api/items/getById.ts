@@ -1,9 +1,9 @@
-import axios, { AxiosInstance } from 'axios';
+import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { ItemResponse } from '@/dto/items';
 import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage, toUnexpectedResponseError } from '@/helpers/errorMessage';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 import { toItemResponse } from './itemMapper';
 
@@ -22,25 +22,25 @@ export async function apiGetItemById(params: GetItemByIdParams): Promise<ItemRes
     const client = params.httpClient ?? axios;
     const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/items/${encodePathId(params.itemId)}`;
 
+    let response: AxiosResponse<ItemResponse>;
     try {
-        const response = await client.get<ItemResponse>(url, {
+        response = await client.get<ItemResponse>(url, {
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
             },
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
-
-        return toItemResponse(response.data);
     } catch (error) {
         if (axios.isAxiosError(error)) {
-            const errorMessage = error.response?.data || error.message;
-            log.error(`Error getting item by ID (${params.itemId}): ${safeStringify(errorMessage)}`);
-            throw new KeezApiError(
-                `Failed to get item by ID: ${safeStringify(errorMessage)}`,
-                error.response?.status,
-                error
-            );
+            const errorMessage = getErrorMessage(error);
+            log.error(`Error getting item by ID (${params.itemId}): ${errorMessage}`);
+            throw new KeezApiError(`Failed to get item by ID: ${errorMessage}`, error.response?.status, error);
         }
-        throw new KeezApiError(`Failed to get item by ID: ${safeStringify(error)}`, undefined, error);
+        throw new KeezApiError(`Failed to get item by ID: ${getErrorMessage(error)}`, undefined, error);
     }
+
+    if (!response.data || typeof response.data !== 'object' || Array.isArray(response.data)) {
+        throw toUnexpectedResponseError('Failed to get item by ID', 'an item that is not an object', response, log);
+    }
+    return toItemResponse(response.data);
 }

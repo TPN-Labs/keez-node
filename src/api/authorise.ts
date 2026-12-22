@@ -3,7 +3,7 @@ import { AuthResponse } from '@/dto/authResponse';
 import { KeezAuthError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS, TOKEN_EXPIRY_BUFFER_MS, MILLISECONDS_IN_SECOND } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage } from '@/helpers/errorMessage';
 
 interface GenerateTokenParams {
     readonly baseDomain: string;
@@ -40,14 +40,10 @@ export async function apiGenerateToken(params: GenerateTokenParams): Promise<Aut
         };
     } catch (error) {
         if (axios.isAxiosError(error)) {
-            const errorMessage = error.response?.data || error.message;
-            log.error(`Error encountered while authenticating: ${safeStringify(errorMessage)}`);
-            throw new KeezAuthError(
-                `Authentication failed: ${safeStringify(errorMessage)}`,
-                error.response?.status,
-                error
-            );
+            const errorMessage = getErrorMessage(error);
+            log.error(`Error encountered while authenticating: ${errorMessage}`);
+            throw new KeezAuthError(`Authentication failed: ${errorMessage}`, error.response?.status, error);
         }
-        throw new KeezAuthError(`Authentication failed: ${safeStringify(error)}`, undefined, error);
+        throw new KeezAuthError(`Authentication failed: ${getErrorMessage(error)}`, undefined, error);
     }
 }
