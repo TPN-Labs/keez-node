@@ -1,13 +1,16 @@
 import { PaymentType } from '@/config/paymentType';
 
 export interface Partner {
-    addressDetails: string;
+    /** Required for natural persons. */
+    addressDetails?: string;
     cityName: string;
     countryCode: string;
     countryName: string;
-    countyCode: string;
+    /** Required for partners in Romania. */
+    countyCode?: string;
     countyName: string;
-    identificationNumber: string;
+    /** Required for legal persons. */
+    identificationNumber?: string;
     isLegalPerson: boolean;
     partnerName: string;
 }

@@ -15,7 +15,7 @@ export { PaginationParams, OrderBy } from './dto/common';
 
 // Invoice DTOs
 export { InvoiceRequest, InvoiceDetail, Partner } from './dto/createInvoiceRequest';
-export { InvoiceResponse, Item } from './dto/invoiceResponse';
+export { InvoiceResponse, InvoicePartner, InvoiceStorno, Item } from './dto/invoiceResponse';
 export { AllInvoicesResponse, ShortInvoiceResponse } from './dto/allInvoicesResponse';
 export {
     InvoiceFilterParams,

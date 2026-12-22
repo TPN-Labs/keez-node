@@ -16,74 +16,7 @@ interface ViewInvoiceParams {
     readonly logger?: KeezLogger;
 }
 
-interface ApiInvoiceItem {
-    discountGrossValue: number;
-    discountNetValue: number;
-    discountVatValue: number;
-    discountValueOnNet: boolean;
-    grossAmount: number;
-    itemCode: string;
-    itemDescription: string;
-    itemExternalId: string;
-    itemName: string;
-    measureUnitId: number;
-    netAmount: number;
-    originalNetAmount: number;
-    originalVatAmount: number;
-    quantity: number;
-    unMeasureUnit: string;
-    unVatCategory: string;
-    unVatExemptionReason: string;
-    unitPrice: number;
-    vatAmount: number;
-    vatPercent: number;
-    exciseAmount: number;
-    unitPriceCurrency?: number;
-    originalNetAmountCurrency?: number;
-    originalVatAmountCurrency?: number;
-    netAmountCurrency?: number;
-    vatAmountCurrency?: number;
-    grossAmountCurrency?: number;
-    exciseAmountCurrency?: number;
-    discountNetValueCurrency?: number;
-    discountGrossValueCurrency?: number;
-    discountVatValueCurrency?: number;
-}
-
-interface ApiInvoiceResponse {
-    currencyCode: string;
-    discountGrossValue: number;
-    discountNetValue: number;
-    discountVatValue: number;
-    discountValueOnNet: boolean;
-    exciseAmount: number;
-    documentDate: number;
-    dueDate: number;
-    exchangeRate: number;
-    grossAmount: number;
-    netAmount: number;
-    number: number;
-    originalNetAmount: number;
-    originalVatAmount: number;
-    partner: {
-        addressDetails: string;
-        cityName: string;
-        countryCode: string;
-        countryName: string;
-        countyCode: string;
-        countyName: string;
-        identificationNumber: string;
-        isLegalPerson: boolean;
-        partnerName: string;
-    };
-    invoiceDetails: ApiInvoiceItem[];
-    paymentTypeId: number;
-    referenceCurrencyCode: string;
-    series: string;
-    status: string;
-    vatAmount: number;
-    vatOnCollection: boolean;
-}
+type ApiInvoiceResponse = Omit<InvoiceResponse, 'items'> & { readonly invoiceDetails: Item[] };
 
 export async function apiGetInvoiceByExternalId(params: ViewInvoiceParams): Promise<InvoiceResponse> {
     const log = params.logger ?? noopLogger;
@@ -98,75 +31,12 @@ export async function apiGetInvoiceByExternalId(params: ViewInvoiceParams): Prom
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
 
-        const responseObject = response.data;
-        const allItems: Item[] = responseObject.invoiceDetails.map(item => ({
-            discountGrossValue: item.discountGrossValue,
-            discountNetValue: item.discountNetValue,
-            discountVatValue: item.discountVatValue,
-            discountValueOnNet: item.discountValueOnNet,
-            grossAmount: item.grossAmount,
-            itemCode: item.itemCode,
-            itemDescription: item.itemDescription,
-            itemExternalId: item.itemExternalId,
-            itemName: item.itemName,
-            measureUnitId: item.measureUnitId,
-            netAmount: item.netAmount,
-            originalNetAmount: item.originalNetAmount,
-            originalVatAmount: item.originalVatAmount,
-            quantity: item.quantity,
-            unMeasureUnit: item.unMeasureUnit,
-            unVatCategory: item.unVatCategory,
-            unVatExemptionReason: item.unVatExemptionReason,
-            unitPrice: item.unitPrice,
-            vatAmount: item.vatAmount,
-            vatPercent: item.vatPercent,
-            exciseAmount: item.exciseAmount,
-            unitPriceCurrency: item.unitPriceCurrency,
-            originalNetAmountCurrency: item.originalNetAmountCurrency,
-            originalVatAmountCurrency: item.originalVatAmountCurrency,
-            netAmountCurrency: item.netAmountCurrency,
-            vatAmountCurrency: item.vatAmountCurrency,
-            grossAmountCurrency: item.grossAmountCurrency,
-            exciseAmountCurrency: item.exciseAmountCurrency,
-            discountNetValueCurrency: item.discountNetValueCurrency,
-            discountGrossValueCurrency: item.discountGrossValueCurrency,
-            discountVatValueCurrency: item.discountVatValueCurrency,
-        }));
-
-        return {
-            currencyCode: responseObject.currencyCode,
-            discountGrossValue: responseObject.discountGrossValue,
-            discountNetValue: responseObject.discountNetValue,
-            discountVatValue: responseObject.discountVatValue,
-            discountValueOnNet: responseObject.discountValueOnNet,
-            exciseAmount: responseObject.exciseAmount,
-            documentDate: responseObject.documentDate,
-            dueDate: responseObject.dueDate,
-            exchangeRate: responseObject.exchangeRate,
-            grossAmount: responseObject.grossAmount,
-            netAmount: responseObject.netAmount,
-            number: responseObject.number,
-            originalNetAmount: responseObject.originalNetAmount,
-            originalVatAmount: responseObject.originalVatAmount,
-            partner: {
-                addressDetails: responseObject.partner.addressDetails,
-                cityName: responseObject.partner.cityName,
-                countryCode: responseObject.partner.countryCode,
-                countryName: responseObject.partner.countryName,
-                countyCode: responseObject.partner.countyCode,
-                countyName: responseObject.partner.countyName,
-                identificationNumber: responseObject.partner.identificationNumber,
-                isLegalPerson: responseObject.partner.isLegalPerson,
-                partnerName: responseObject.partner.partnerName,
-            },
-            items: allItems,
-            paymentTypeId: responseObject.paymentTypeId,
-            referenceCurrencyCode: responseObject.referenceCurrencyCode,
-            series: responseObject.series,
-            status: responseObject.status,
-            vatAmount: responseObject.vatAmount,
-            vatOnCollection: responseObject.vatOnCollection,
-        };
+        // Everything else is passed on as Keez sent it, so fields missing from the types still reach the caller.
+        const { invoiceDetails, ...header } = response.data;
+        if (!Array.isArray(invoiceDetails)) {
+            throw new Error('Keez returned an invoice without invoiceDetails');
+        }
+        return { ...header, items: invoiceDetails };
     } catch (error) {
         if (axios.isAxiosError(error)) {
             const errorMessage = error.response?.data || error.message;

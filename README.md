@@ -209,6 +209,8 @@ import {
     PatchItemRequest,
     // Response types
     InvoiceResponse,
+    InvoicePartner,
+    InvoiceStorno,
     Item,
     AllInvoicesResponse,
     ShortInvoiceResponse,
@@ -263,6 +265,17 @@ Filters match exactly and are combined with `AND`.
 
 - Values cannot contain the separate word `and`, in any letter case: Keez splits the filter on it and documents no way to escape it. Such a call throws a `KeezError`.
 - Keez removes Romanian accents when it saves an item name (`curățenie` becomes `curatenie`), so filter by the unaccented name.
+
+### InvoiceResponse and ShortInvoiceResponse
+
+Both contain every field Keez returns, including fields the types do not declare yet. Keez leaves out fields without a value, so many are optional.
+
+- The lines of a single invoice are in `items`, as in `InvoiceRequestV2`. Keez calls them `invoiceDetails`.
+- Plain amounts are in RON, except on EUR-only invoices. On other foreign currency invoices, `getInvoiceByExternalId` also returns the `*Currency` amounts, on the invoice and on each line. `getAllInvoices` never returns them.
+- `isStorno` is only on list rows: `true` on storno invoices, `false` or missing on others.
+- To pass a fetched invoice to `updateInvoice`, copy `paymentTypeId` to `paymentType`, `comments` to `notes` and each `itemDescription` to `description`. `updateInvoice` does not send `registrationNumber` or `taxAttribute`.
+
+> **Type changes after 1.4.1:** fields that Keez can leave out are now optional: `referenceCurrencyCode`, `exciseAmount` and the discount fields; `addressDetails`, `countyCode` and `identificationNumber` on `Partner`, also in requests, where Keez only requires them for some partners; `itemDescription`, `unVatCategory` and `unVatExemptionReason` on the lines. They could already be `undefined` before.
 
 ### AllItemsResponse
 
@@ -420,13 +433,13 @@ For a global discount, Keez requires every line to carry the same discount setti
 |----------|------|-------------|
 | `partnerName` | `string` | Partner/client name |
 | `isLegalPerson` | `boolean` | Is legal entity |
-| `identificationNumber` | `string` | ID number (CNP/CUI) |
+| `identificationNumber` | `string?` | ID number (CNP/CUI). Required for legal persons |
 | `countryCode` | `string` | Country code (e.g., 'RO') |
 | `countryName` | `string` | Country name |
-| `countyCode` | `string` | County code (e.g., 'RO.B') |
+| `countyCode` | `string?` | County code (e.g., 'RO.B'). Required for partners in Romania |
 | `countyName` | `string` | County name |
 | `cityName` | `string` | City name |
-| `addressDetails` | `string` | Full address |
+| `addressDetails` | `string?` | Full address. Required for natural persons |
 
 ### Error Classes
 
@@ -597,8 +610,12 @@ const filteredInvoices = await keezApi.getAllInvoices({
 const invoice = await keezApi.getInvoiceByExternalId('invoice-external-id');
 console.log(`Invoice: ${invoice.series}-${invoice.number}`);
 console.log(`Status: ${invoice.status}`);
-// Plain amounts are in RON, except on EUR-only invoices (rate 1). EUR amounts are on the items, as `grossAmountCurrency`.
+// Plain amounts are in RON, except on EUR-only invoices (rate 1).
 console.log(`Amount: ${invoice.grossAmount} ${invoice.exchangeRate === 1 ? invoice.currencyCode : 'RON'}`);
+if (invoice.grossAmountCurrency !== undefined) {
+    const foreignCurrency = invoice.currencyCode === 'RON' ? invoice.referenceCurrencyCode : invoice.currencyCode;
+    console.log(`Foreign currency amount: ${invoice.grossAmountCurrency} ${foreignCurrency}`);
+}
 ```
 
 ### Sending invoice via email with CC/BCC
