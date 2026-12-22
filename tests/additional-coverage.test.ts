@@ -355,6 +355,7 @@ describe('Additional Coverage Tests', () => {
                     itemId: 'item-123',
                     item: {
                         name: 'Updated Item',
+                        code: 'UI001',
                         measureUnitId: MeasureUnit.PIECE,
                         currencyCode: 'RON',
                         categoryExternalId: 'MISCSRV',
@@ -376,9 +377,13 @@ describe('Additional Coverage Tests', () => {
                     item: {
                         name: 'New Name',
                     },
-                    httpClient: failingHttpClient('Peer reset connection'),
+                    // The read before the patch succeeds, so only the PATCH itself fails.
+                    httpClient: {
+                        ...failingHttpClient('Peer reset connection'),
+                        get: () => Promise.resolve({ data: { measureUnitId: MeasureUnit.PIECE } }),
+                    } as unknown as AxiosInstance,
                 })
-            ).rejects.toThrow(KeezApiError);
+            ).rejects.toThrow('Failed to patch item: "Peer reset connection"');
         });
     });
 

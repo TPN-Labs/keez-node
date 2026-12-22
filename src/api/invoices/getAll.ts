@@ -5,6 +5,7 @@ import { InvoiceFilterParams } from '@/dto/invoices';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { buildListQuery } from '@/helpers/buildListQuery';
 
 interface GetAllInvoicesParams {
     readonly baseDomain: string;
@@ -44,33 +45,15 @@ export async function apiGetAllInvoices(params: GetAllInvoicesParams): Promise<A
     const client = params.httpClient ?? axios;
     let url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/invoices`;
 
-    if (params.filterParams) {
-        const queryParams = new URLSearchParams();
-        if (params.filterParams.offset !== undefined) {
-            queryParams.append('offset', params.filterParams.offset.toString());
-        }
-        if (params.filterParams.count !== undefined) {
-            queryParams.append('count', params.filterParams.count.toString());
-        }
-        if (params.filterParams.status) {
-            queryParams.append('status', params.filterParams.status);
-        }
-        if (params.filterParams.fromDate !== undefined) {
-            queryParams.append('fromDate', params.filterParams.fromDate.toString());
-        }
-        if (params.filterParams.toDate !== undefined) {
-            queryParams.append('toDate', params.filterParams.toDate.toString());
-        }
-        if (params.filterParams.series) {
-            queryParams.append('series', params.filterParams.series);
-        }
-        if (params.filterParams.partnerName) {
-            queryParams.append('partnerName', params.filterParams.partnerName);
-        }
-        const queryString = queryParams.toString();
-        if (queryString) {
-            url += `?${queryString}`;
-        }
+    const { filterParams } = params;
+    if (filterParams) {
+        url += buildListQuery(filterParams, [
+            { option: 'status', target: 'status', value: filterParams.status },
+            { option: 'fromDate', target: 'documentDate[gte]', value: filterParams.fromDate },
+            { option: 'toDate', target: 'documentDate[lte]', value: filterParams.toDate },
+            { option: 'series', target: 'series', value: filterParams.series },
+            { option: 'partnerName', target: 'partnerName[like]', value: filterParams.partnerName },
+        ]);
     }
 
     try {

@@ -4,6 +4,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { encodePathId } from '@/helpers/encodePathId';
 
 interface ViewInvoiceParams {
     readonly baseDomain: string;
@@ -87,7 +88,7 @@ interface ApiInvoiceResponse {
 export async function apiGetInvoiceByExternalId(params: ViewInvoiceParams): Promise<InvoiceResponse> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/invoices/${params.invoiceId}`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/invoices/${encodePathId(params.invoiceId)}`;
 
     try {
         const response = await client.get<ApiInvoiceResponse>(url, {

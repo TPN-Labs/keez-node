@@ -1,9 +1,10 @@
 import axios, { AxiosInstance } from 'axios';
 import { AllItemsResponse, ItemFilterParams, ItemResponse } from '@/dto/items';
-import { KeezApiError, KeezError } from '@/errors/KeezError';
+import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { buildListQuery } from '@/helpers/buildListQuery';
 import { toItemResponse } from './itemMapper';
 
 interface GetAllItemsParams {
@@ -16,43 +17,22 @@ interface GetAllItemsParams {
     readonly logger?: KeezLogger;
 }
 
-/** Builds a Keez filter expression: `{property}[{operator}]:{value}` terms joined by AND */
-function buildFilter(params: ItemFilterParams): string {
-    const { name, code, categoryExternalId, currencyCode, isActive } = params;
-    return Object.entries({ name, code, categoryExternalId, currencyCode, isActive })
-        .filter(([, value]) => value != null && value !== '')
-        .map(([property, value]) => {
-            // Keez splits on "and" in any letter case, documents no way to escape it, and
-            // silently drops the part after it, so the call would return wrong items.
-            if (/\sand(\s|$)/i.test(String(value))) {
-                throw new KeezError(`Invalid "${property}" filter: Keez filter values cannot contain the word "and"`);
-            }
-            return `${property}[eq]:${value}`;
-        })
-        .join(' AND ');
-}
-
 export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItemsResponse> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
     let url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items`;
 
-    if (params.filterParams) {
-        const queryParams = new URLSearchParams();
-        if (params.filterParams.offset !== undefined) {
-            queryParams.append('offset', params.filterParams.offset.toString());
-        }
-        if (params.filterParams.count !== undefined) {
-            queryParams.append('count', params.filterParams.count.toString());
-        }
-        const filter = buildFilter(params.filterParams);
-        if (filter) {
-            queryParams.append('filter', filter);
-        }
-        const queryString = queryParams.toString();
-        if (queryString) {
-            url += `?${queryString}`;
-        }
+    const { filterParams } = params;
+    if (filterParams) {
+        const { name, code, categoryExternalId, currencyCode, isActive } = filterParams;
+        url += buildListQuery(
+            filterParams,
+            Object.entries({ name, code, categoryExternalId, currencyCode, isActive }).map(([property, value]) => ({
+                option: property,
+                target: `${property}[eq]`,
+                value,
+            }))
+        );
     }
 
     try {
@@ -65,8 +45,8 @@ export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItem
 
         // Unlike invoices, items come as a bare array without any paging details
         const data = response.data.map(toItemResponse);
-        const first = params.filterParams?.offset ?? 0;
-        const isPaginated = Boolean(params.filterParams?.offset || params.filterParams?.count);
+        const first = filterParams?.offset ?? 0;
+        const isPaginated = filterParams?.offset != null || filterParams?.count != null;
 
         return {
             first,

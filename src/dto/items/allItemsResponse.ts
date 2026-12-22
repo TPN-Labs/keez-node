@@ -1,6 +1,10 @@
 import { ItemCategory } from '@/config/itemCategory';
 import { PaginationParams } from '@/dto/common/paginationParams';
+import { OrderBy } from '@/dto/common/orderParams';
 import { ItemResponse } from './itemResponse';
+
+export type ItemOrderProperty =
+    'name' | 'code' | 'currencyCode' | 'isActive' | 'lastPrice' | 'categoryExternalId' | 'categoryName';
 
 /**
  * Item filters match exactly and are combined with AND. Values cannot contain the
@@ -13,6 +17,7 @@ export interface ItemFilterParams extends PaginationParams {
     readonly categoryExternalId?: ItemCategory;
     readonly currencyCode?: string;
     readonly isActive?: boolean;
+    readonly order?: ReadonlyArray<OrderBy<ItemOrderProperty>>;
 }
 
 export interface AllItemsResponse {

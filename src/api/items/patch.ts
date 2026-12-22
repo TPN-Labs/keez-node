@@ -1,9 +1,11 @@
 import axios, { AxiosInstance } from 'axios';
 import { PatchItemRequest } from '@/dto/items';
-import { KeezApiError } from '@/errors/KeezError';
+import { MeasureUnit } from '@/config/measureUnit';
+import { KeezApiError, KeezError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { encodePathId } from '@/helpers/encodePathId';
 import { apiGetItemById } from './getById';
 import { toItemBody } from './itemMapper';
 
@@ -21,12 +23,19 @@ interface PatchItemParams {
 export async function apiPatchItem(params: PatchItemParams): Promise<void> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${encodeURIComponent(params.itemId)}`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${encodePathId(params.itemId)}`;
+
+    const changes = toItemBody(params.item);
+    // Untyped callers can still pass measureUnitId, but Keez ignores it in a patch.
+    if (Object.entries(changes).every(([field, value]) => field === 'measureUnitId' || value === undefined)) {
+        throw new KeezError('The item patch contains no supported fields to change');
+    }
 
     // Keez rejects a patch without measureUnitId but ignores its value. Sending the
-    // current one keeps the item unchanged even if Keez starts to apply it.
+    // current one keeps the item unchanged even if Keez starts to apply it. Items without
+    // a unit need a placeholder.
     const { measureUnitId } = await apiGetItemById(params);
-    const body = { ...toItemBody(params.item), measureUnitId };
+    const body = { ...changes, measureUnitId: measureUnitId ?? MeasureUnit.PIECE };
 
     try {
         await client.patch(url, body, {

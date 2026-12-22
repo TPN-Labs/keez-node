@@ -4,7 +4,7 @@ import { ItemCategory } from '@/config/itemCategory';
 export interface ItemResponse {
     readonly externalId: string;
     readonly name: string;
-    readonly code?: string;
+    readonly code: string | undefined;
     readonly categoryExternalId: ItemCategory;
     readonly categoryName?: string;
     readonly currencyCode: string;

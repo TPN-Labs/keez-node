@@ -269,6 +269,10 @@ export class KeezApi {
         });
     }
 
+    /**
+     * Replace an item. Make sure the ID exists: Keez documents creating items through the
+     * same endpoint, so an unknown ID may create a new item instead of failing.
+     */
     public async updateItem(itemId: string, item: UpdateItemRequest): Promise<void> {
         await this.ensureValidToken();
         return apiUpdateItem({

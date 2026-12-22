@@ -1,5 +1,6 @@
 import nock from 'nock';
 import { KeezApi } from '@/keezApi';
+import { InvoiceFilterParams } from '@/dto/invoices';
 import { ItemFilterParams } from '@/dto/items';
 
 describe('Filter Parameters Tests', () => {
@@ -17,14 +18,12 @@ describe('Filter Parameters Tests', () => {
     });
 
     beforeEach(() => {
-        nock(baseDomain)
-            .post('/idp/connect/token')
-            .reply(200, {
-                access_token: 'test-token',
-                expires_in: 3600,
-                token_type: 'Bearer',
-                scope: 'public-api',
-            });
+        nock(baseDomain).post('/idp/connect/token').reply(200, {
+            access_token: 'test-token',
+            expires_in: 3600,
+            token_type: 'Bearer',
+            scope: 'public-api',
+        });
     });
 
     afterEach(() => {
@@ -43,7 +42,7 @@ describe('Filter Parameters Tests', () => {
                     number: 1,
                     documentDate: 20230101,
                     dueDate: 20230115,
-                    status: 'VALIDATED',
+                    status: 'Valid',
                     clientName: 'Test Client',
                     partnerName: 'Test Partner',
                     currencyCode: 'RON',
@@ -58,7 +57,7 @@ describe('Filter Parameters Tests', () => {
         it('should filter invoices by fromDate', async () => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices`)
-                .query({ fromDate: '20230101' })
+                .query({ filter: 'documentDate[gte]:20230101' })
                 .reply(200, mockInvoicesResponse);
 
             const result = await keezApi.getAllInvoices({ fromDate: 20230101 });
@@ -68,7 +67,7 @@ describe('Filter Parameters Tests', () => {
         it('should filter invoices by toDate', async () => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices`)
-                .query({ toDate: '20231231' })
+                .query({ filter: 'documentDate[lte]:20231231' })
                 .reply(200, mockInvoicesResponse);
 
             const result = await keezApi.getAllInvoices({ toDate: 20231231 });
@@ -78,7 +77,7 @@ describe('Filter Parameters Tests', () => {
         it('should filter invoices by series', async () => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices`)
-                .query({ series: 'INV' })
+                .query({ filter: 'series:INV' })
                 .reply(200, mockInvoicesResponse);
 
             const result = await keezApi.getAllInvoices({ series: 'INV' });
@@ -88,7 +87,7 @@ describe('Filter Parameters Tests', () => {
         it('should filter invoices by partnerName', async () => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices`)
-                .query({ partnerName: 'Test Partner' })
+                .query({ filter: 'partnerName[like]:Test Partner' })
                 .reply(200, mockInvoicesResponse);
 
             const result = await keezApi.getAllInvoices({ partnerName: 'Test Partner' });
@@ -98,7 +97,7 @@ describe('Filter Parameters Tests', () => {
         it('should filter invoices by date range', async () => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices`)
-                .query({ fromDate: '20230101', toDate: '20231231' })
+                .query({ filter: 'documentDate[gte]:20230101 AND documentDate[lte]:20231231' })
                 .reply(200, mockInvoicesResponse);
 
             const result = await keezApi.getAllInvoices({ fromDate: 20230101, toDate: 20231231 });
@@ -109,24 +108,77 @@ describe('Filter Parameters Tests', () => {
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices`)
                 .query({
-                    status: 'VALIDATED',
-                    series: 'INV',
-                    partnerName: 'Test Partner',
-                    fromDate: '20230101',
-                    toDate: '20231231',
+                    filter: 'status:Valid AND documentDate[gte]:20230101 AND documentDate[lte]:20231231 AND series:INV AND partnerName[like]:Test Partner',
                     offset: '0',
                     count: '10',
                 })
                 .reply(200, mockInvoicesResponse);
 
             const result = await keezApi.getAllInvoices({
-                status: 'VALIDATED',
+                status: 'Valid',
                 series: 'INV',
                 partnerName: 'Test Partner',
                 fromDate: 20230101,
                 toDate: 20231231,
                 offset: 0,
                 count: 10,
+            });
+            expect(result.data).toHaveLength(1);
+        });
+
+        it('should percent-encode reserved URL characters in filter values', async () => {
+            nock(baseDomain)
+                .get(`/api/v1.0/public-api/${clientEid}/invoices`)
+                .query({ filter: 'partnerName[like]:A&B = C+D: Ș' })
+                .reply(200, mockInvoicesResponse);
+
+            const result = await keezApi.getAllInvoices({ partnerName: 'A&B = C+D: Ș' });
+            expect(result.data).toHaveLength(1);
+        });
+
+        it.each(['SMITH AND SONS', 'Smith and Sons', 'SMITH AND', 'And Co SRL', 'and', 'SMITH AND, SONS'])(
+            'should reject the filter value "%s" because it contains the AND separator',
+            async partnerName => {
+                const listRequest = nock(baseDomain)
+                    .get(`/api/v1.0/public-api/${clientEid}/invoices`)
+                    .query(true)
+                    .reply(200, mockInvoicesResponse);
+
+                await expect(keezApi.getAllInvoices({ partnerName })).rejects.toThrow(/partnerName.*the word "and"/);
+                expect(listRequest.isDone()).toBe(false);
+            }
+        );
+
+        it('should accept filter values that contain "and" only inside a word', async () => {
+            nock(baseDomain)
+                .get(`/api/v1.0/public-api/${clientEid}/invoices`)
+                .query({ filter: 'partnerName[like]:BRAND ANDREI ȘAND ANDȚ' })
+                .reply(200, mockInvoicesResponse);
+
+            const result = await keezApi.getAllInvoices({ partnerName: 'BRAND ANDREI ȘAND ANDȚ' });
+            expect(result.data).toHaveLength(1);
+        });
+
+        it('should ignore null options passed by untyped callers', async () => {
+            nock(baseDomain)
+                .get(`/api/v1.0/public-api/${clientEid}/invoices`)
+                .query({ filter: 'documentDate[gte]:20250101' })
+                .reply(200, mockInvoicesResponse);
+
+            const params = { fromDate: 20250101, toDate: null, partnerName: null, offset: null, count: null };
+            const result = await keezApi.getAllInvoices(params as unknown as InvoiceFilterParams);
+            expect(result.data).toHaveLength(1);
+        });
+
+        it('should order invoices by several properties', async () => {
+            nock(baseDomain)
+                .get(`/api/v1.0/public-api/${clientEid}/invoices`)
+                .query({ filter: 'series:INV', order: 'documentDate DESC AND number ASC' })
+                .reply(200, mockInvoicesResponse);
+
+            const result = await keezApi.getAllInvoices({
+                series: 'INV',
+                order: [{ property: 'documentDate', direction: 'DESC' }, { property: 'number' }],
             });
             expect(result.data).toHaveLength(1);
         });
@@ -213,6 +265,16 @@ describe('Filter Parameters Tests', () => {
                 .reply(200, mockItemsResponse);
 
             await expect(keezApi.getAllItems({ name: 'Brand Andrei' })).resolves.toMatchObject({ recordsCount: 1 });
+        });
+
+        it('should order items', async () => {
+            nock(baseDomain)
+                .get(`/api/v1.0/public-api/${clientEid}/items`)
+                .query({ order: 'name ASC' })
+                .reply(200, mockItemsResponse);
+
+            const result = await keezApi.getAllItems({ order: [{ property: 'name', direction: 'ASC' }] });
+            expect(result.data).toHaveLength(1);
         });
     });
 });

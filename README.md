@@ -217,7 +217,11 @@ import {
     AuthResponse,
     // Filter types
     InvoiceFilterParams,
+    InvoiceStatus,
+    InvoiceOrderProperty,
     ItemFilterParams,
+    ItemOrderProperty,
+    OrderBy,
     PaginationParams,
     SendInvoiceEmailParams,
     // Error classes
@@ -233,11 +237,14 @@ import {
 |----------|------|-------------|
 | `offset` | `number?` | Pagination offset |
 | `count` | `number?` | Number of records to return |
-| `status` | `string?` | Filter by invoice status |
-| `fromDate` | `number?` | Filter by start date |
-| `toDate` | `number?` | Filter by end date |
-| `series` | `string?` | Filter by invoice series |
-| `partnerName` | `string?` | Filter by partner name |
+| `status` | `InvoiceStatus?` | Filter by invoice status: `'Valid'`, `'Draft'` or `'Canceled'` |
+| `fromDate` | `number?` | Earliest document date, inclusive (`yyyyMMdd`) |
+| `toDate` | `number?` | Latest document date, inclusive (`yyyyMMdd`) |
+| `series` | `string?` | Filter by invoice series (exact match) |
+| `partnerName` | `string?` | Filter by partner name (contains) |
+| `order` | `OrderBy<InvoiceOrderProperty>[]?` | Sort order, e.g. `[{ property: 'documentDate', direction: 'DESC' }]`. Direction defaults to `ASC` |
+
+Text filter values cannot contain the separate word `and`, in any letter case: Keez splits the filter on it and documents no way to escape it. Such a call throws a `KeezError`. Filter by part of the partner name instead.
 
 ### ItemFilterParams
 
@@ -250,6 +257,7 @@ import {
 | `categoryExternalId` | `ItemCategory?` | Filter by category |
 | `currencyCode` | `string?` | Filter by currency |
 | `isActive` | `boolean?` | Filter by active status |
+| `order` | `OrderBy<ItemOrderProperty>[]?` | Sort order, e.g. `[{ property: 'name' }]`. Direction defaults to `ASC` |
 
 Filters match exactly and are combined with `AND`.
 
@@ -286,8 +294,8 @@ Filters match exactly and are combined with `AND`.
 | `exciseValue` | `number` | If `hasExcise` | Excise value, up to 6 decimals |
 | `isStockable` | `boolean` | No | Whether the item can be used in the stock module |
 
-`UpdateItemRequest` replaces the whole item: it takes the same fields, but `isActive` is required, and omitting `code` makes Keez generate a new one.
-`PatchItemRequest` takes any subset of the `UpdateItemRequest` fields except `measureUnitId`: Keez only changes the unit on a full update, so use `updateItem` for that.
+`UpdateItemRequest` replaces the whole item: it takes the same fields, but `isActive` and `code` are required. Pass the current `code` to keep it; `undefined` makes Keez generate a new one. Make sure the ID exists: Keez documents creating items through the same endpoint, so an unknown ID may create a new item instead of failing.
+`PatchItemRequest` takes any subset of the `UpdateItemRequest` fields except `measureUnitId`: Keez only changes the unit on a full update, so use `updateItem` for that. A patch without any supported field throws a `KeezError`.
 
 `createItem` always creates a new item and ignores an `externalId` on the object you pass, so a fetched item can be copied. To choose the ID yourself, use `createItemWithId`.
 
@@ -301,9 +309,11 @@ Filters match exactly and are combined with `AND`.
 > | `vatPercent`, `vatCategoryCode`, `vatExemptionReason` | Removed. The VAT rate follows from `categoryExternalId` |
 > | `itemDescription`, `measureUnitName`, `createdAt`, `updatedAt` | Removed. Keez does not have them |
 >
-> - `categoryExternalId` and `currencyCode` are required to create or update an item, and `updateItem` also requires `isActive`.
+> - `categoryExternalId` and `currencyCode` are required to create or update an item, and `updateItem` also requires `isActive` and `code`.
 > - `patchItem` no longer accepts `measureUnitId`.
 > - `AllItemsResponse.recordsCount` is optional.
+> - Invoice and item filters are now applied by Keez; before, they were ignored and the full list was returned.
+> - `InvoiceFilterParams.status` only accepts `'Valid'`, `'Draft'` or `'Canceled'`.
 
 ### ItemResponse
 
@@ -422,7 +432,7 @@ For a global discount, Keez requires every line to carry the same discount setti
 
 | Class | Description |
 |-------|-------------|
-| `KeezError` | Base error class with `statusCode` and `originalError` properties |
+| `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and` |
 | `KeezAuthError` | Authentication errors (extends `KeezError`) |
 | `KeezApiError` | API request errors (extends `KeezError`) |
 
@@ -573,7 +583,7 @@ console.log(`Total invoices: ${invoices.recordsCount}`);
 
 // Get invoices with filters
 const filteredInvoices = await keezApi.getAllInvoices({
-    status: 'VALIDATED',
+    status: 'Valid',
     fromDate: 20250101,
     toDate: 20251231,
     offset: 0,
@@ -635,7 +645,7 @@ await keezApi.patchItem(itemId, { name: 'Senior Consulting Service' });
 
 ```ts
 // Invoices
-const invoices = await keezApi.invoices.getAll({ status: 'VALIDATED' });
+const invoices = await keezApi.invoices.getAll({ status: 'Valid' });
 const invoice = await keezApi.invoices.getById('invoice-external-id');
 await keezApi.invoices.validate('invoice-external-id');
 await keezApi.invoices.submitEfactura('invoice-external-id');
@@ -685,7 +695,7 @@ try {
     } else if (error instanceof KeezApiError) {
         console.error('API error:', error.message, 'Status:', error.statusCode);
     } else if (error instanceof KeezError) {
-        // The invoice was refused before it was sent, e.g. a currency amount is missing.
+        // The call was refused before it was sent, e.g. a currency amount is missing.
         console.error('Invalid request:', error.message);
     } else {
         throw error;

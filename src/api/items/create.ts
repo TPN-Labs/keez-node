@@ -4,6 +4,7 @@ import { KeezApiError, KeezError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { encodePathId } from '@/helpers/encodePathId';
 import { toItemBody } from './itemMapper';
 
 interface CreateItemParams {
@@ -50,7 +51,7 @@ export async function apiCreateItemWithId(params: CreateItemWithIdParams): Promi
     }
 
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${encodeURIComponent(externalId)}`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${encodePathId(externalId)}`;
 
     try {
         // The Keez usage page asks for the ID in the body, the replace page for it in the path
