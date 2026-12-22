@@ -2,7 +2,7 @@ import axios, { AxiosInstance } from 'axios';
 import { InvoiceRequest } from '@/dto/createInvoiceRequest';
 import { InvoiceRequestV2 } from '@/dto/invoices';
 import { buildV2Body } from '@/api/invoices/buildV2Body';
-import { KeezApiError } from '@/errors/KeezError';
+import { KeezApiError, KeezError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS, DEFAULT_INVOICE_QUANTITY } from '@/config/constants';
 import { MeasureUnit } from '@/config/measureUnit';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
@@ -24,6 +24,15 @@ interface CreateInvoiceParams {
 
 function isV2Invoice(invoice: InvoiceRequest | InvoiceRequestV2): invoice is InvoiceRequestV2 {
     return 'items' in invoice && Array.isArray((invoice as InvoiceRequestV2).items);
+}
+
+function buildV2CreateBody(invoice: InvoiceRequestV2) {
+    const { externalId } = invoice;
+    // The caller expects a known ID. Without one, repeating the call could create a second invoice.
+    if (externalId != null && !String(externalId).trim()) {
+        throw new KeezError('Invalid invoice: externalId must not be blank. Leave it out to let Keez generate one');
+    }
+    return { externalId: externalId ?? undefined, ...buildV2Body(invoice) };
 }
 
 function buildV1Body(inv: InvoiceRequest) {
@@ -74,7 +83,7 @@ export async function apiCreateInvoice(params: CreateInvoiceParams): Promise<str
     const client = params.httpClient ?? axios;
     const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/invoices`;
 
-    const body = isV2Invoice(params.invoice) ? buildV2Body(params.invoice) : buildV1Body(params.invoice);
+    const body = isV2Invoice(params.invoice) ? buildV2CreateBody(params.invoice) : buildV1Body(params.invoice);
 
     try {
         const response = await client.post(url, body, {
