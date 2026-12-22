@@ -1,6 +1,8 @@
+import { InvoiceRequest } from '@/dto/createInvoiceRequest';
 import { InvoiceLineItem, InvoiceRequestV2 } from '@/dto/invoices';
 import { toPartnerBody } from '@/api/invoices/partnerMapper';
-import { buildV2CurrencyFields } from '@/helpers/invoiceCurrency';
+import { toV2Invoice } from '@/api/invoices/toV2Invoice';
+import { buildCurrencyFields } from '@/helpers/invoiceCurrency';
 import { toDateNumber } from '@/helpers/invoiceDate';
 import { roundAmount } from '@/helpers/roundAmount';
 
@@ -63,9 +65,14 @@ function sharedDiscountValueOnNet(items: InvoiceLineItem[]): boolean | undefined
     return values.size === 1 ? [...values][0] : undefined;
 }
 
+function isV2Invoice(invoice: InvoiceRequest | InvoiceRequestV2): invoice is InvoiceRequestV2 {
+    return 'items' in invoice && Array.isArray(invoice.items);
+}
+
 /** Request body shared by invoice create and update. Keez ignores an `externalId`, so none is sent. */
-export function buildV2Body(inv: InvoiceRequestV2) {
-    const currencyFields = buildV2CurrencyFields(inv);
+export function buildInvoiceBody(invoice: InvoiceRequest | InvoiceRequestV2) {
+    const inv = isV2Invoice(invoice) ? invoice : toV2Invoice(invoice);
+    const currencyFields = buildCurrencyFields(inv);
     const invoiceDetails = inv.items.map((item, index) => ({
         itemExternalId: item.itemExternalId,
         measureUnitId: item.measureUnitId,

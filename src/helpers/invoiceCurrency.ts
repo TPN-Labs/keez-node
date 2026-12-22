@@ -153,23 +153,17 @@ function buildLine(line: LineSource, path: string, problems: string[]) {
     };
 }
 
-/** `*Currency` fields of a single-item (v1) invoice, whose header and line share the same amounts. */
-export function buildV1CurrencyFields(invoice: InvoiceRequest) {
-    if (!hasCurrencyAmounts(invoice, [invoice])) {
-        return { header: {}, line: {} };
+/** Rejects unusable `*Currency` fields of a single-item (v1) invoice, naming them as the caller does. */
+export function checkV1CurrencyFields(invoice: InvoiceRequest): void {
+    if (hasCurrencyAmounts(invoice, [invoice])) {
+        const problems: string[] = [];
+        buildLine(invoice, '', problems);
+        throwProblems(problems);
     }
-    const problems: string[] = [];
-    const line = buildLine(invoice, '', problems);
-    throwProblems(problems);
-    const header: HeaderAmounts = {};
-    for (const field of HEADER_AMOUNTS) {
-        header[field] = line[field];
-    }
-    return { header, line };
 }
 
-/** `*Currency` fields of a v2 invoice. Header amounts default to the total of the lines. */
-export function buildV2CurrencyFields(invoice: InvoiceRequestV2) {
+/** `*Currency` fields of an invoice. Header amounts default to the total of the lines. */
+export function buildCurrencyFields(invoice: InvoiceRequestV2) {
     if (!hasCurrencyAmounts(invoice, invoice.items)) {
         return { header: {}, lines: invoice.items.map(() => ({})) };
     }

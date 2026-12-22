@@ -1,4 +1,4 @@
-import { LegalPartner, Partner, PartnerReference } from '@/dto/createInvoiceRequest';
+import { LegalPartner } from '@/dto/createInvoiceRequest';
 
 type PartnerFields = Partial<Omit<LegalPartner, 'isLegalPerson'>> & { isLegalPerson?: boolean };
 
@@ -6,7 +6,7 @@ type PartnerFields = Partial<Omit<LegalPartner, 'isLegalPerson'>> & { isLegalPer
  * Picks the Keez partner fields for a request. Each field is read by name because spreading would
  * skip getters, e.g. those of an ORM document. Undefined fields are dropped when the body is serialized to JSON.
  */
-function pickPartnerFields(partner: PartnerFields): PartnerFields {
+export function toPartnerBody(partner: PartnerFields): PartnerFields {
     return {
         externalId: partner.externalId,
         isLegalPerson: partner.isLegalPerson,
@@ -21,8 +21,4 @@ function pickPartnerFields(partner: PartnerFields): PartnerFields {
         cityName: partner.cityName,
         addressDetails: partner.addressDetails,
     };
-}
-
-export function toPartnerBody(partner: Partner | PartnerReference): PartnerFields {
-    return pickPartnerFields(partner);
 }

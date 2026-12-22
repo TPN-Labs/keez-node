@@ -1,43 +1,13 @@
-import axios, { AxiosInstance } from 'axios';
-import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { toApiError } from '@/helpers/apiError';
-import { encodeClientEid } from '@/helpers/encodePathId';
 import { requireId } from '@/helpers/requireId';
+import { SendRequest } from '@/http/keezTransport';
 
-interface CancelInvoiceParams {
-    readonly baseDomain: string;
-    readonly appId: string;
-    readonly appClientId: string;
-    readonly bearerToken: string;
-    readonly invoiceId: string;
-    readonly httpClient?: AxiosInstance;
-    readonly signal?: AbortSignal;
-    readonly logger?: KeezLogger;
-}
-
-export async function apiCancelInvoice(params: CancelInvoiceParams): Promise<void> {
-    const log = params.logger ?? noopLogger;
-    const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/invoices/canceled`;
-
-    const body = {
-        externalId: requireId(params.invoiceId),
-    };
-
-    try {
-        await client.post(url, body, {
-            headers: {
-                Authorization: `Bearer ${params.bearerToken}`,
-                'Content-Type': 'application/json',
-            },
-            signal: params.signal,
-        });
-    } catch (error) {
-        throw toApiError(error, {
-            operation: 'invoices.cancel',
-            failure: 'Failed to cancel invoice',
-            logPrefix: `Error canceling invoice (${params.invoiceId})`,
-            log,
-        });
-    }
+export async function apiCancelInvoice(send: SendRequest, invoiceId: string): Promise<void> {
+    await send({
+        method: 'post',
+        path: ['invoices', 'canceled'],
+        body: { externalId: requireId(invoiceId) },
+        operation: 'invoices.cancel',
+        failure: 'Failed to cancel invoice',
+        logPrefix: `Error canceling invoice (${invoiceId})`,
+    });
 }

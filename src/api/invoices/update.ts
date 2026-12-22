@@ -1,43 +1,14 @@
-import axios, { AxiosInstance } from 'axios';
+import { buildInvoiceBody } from '@/api/invoices/buildInvoiceBody';
 import { InvoiceRequestV2 } from '@/dto/invoices';
-import { buildV2Body } from '@/api/invoices/buildV2Body';
-import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { toApiError } from '@/helpers/apiError';
-import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
+import { SendRequest } from '@/http/keezTransport';
 
-interface UpdateInvoiceParams {
-    readonly baseDomain: string;
-    readonly appId: string;
-    readonly appClientId: string;
-    readonly bearerToken: string;
-    readonly invoiceId: string;
-    readonly invoice: InvoiceRequestV2;
-    readonly httpClient?: AxiosInstance;
-    readonly signal?: AbortSignal;
-    readonly logger?: KeezLogger;
-}
-
-export async function apiUpdateInvoice(params: UpdateInvoiceParams): Promise<void> {
-    const log = params.logger ?? noopLogger;
-    const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/invoices/${encodePathId(params.invoiceId)}`;
-
-    const body = buildV2Body(params.invoice);
-
-    try {
-        await client.put(url, body, {
-            headers: {
-                Authorization: `Bearer ${params.bearerToken}`,
-                'Content-Type': 'application/json',
-            },
-            signal: params.signal,
-        });
-    } catch (error) {
-        throw toApiError(error, {
-            operation: 'invoices.update',
-            failure: 'Failed to update invoice',
-            logPrefix: `Error updating invoice (${params.invoiceId})`,
-            log,
-        });
-    }
+export async function apiUpdateInvoice(send: SendRequest, invoiceId: string, invoice: InvoiceRequestV2): Promise<void> {
+    await send({
+        method: 'put',
+        path: ['invoices', invoiceId],
+        body: buildInvoiceBody(invoice),
+        operation: 'invoices.update',
+        failure: 'Failed to update invoice',
+        logPrefix: `Error updating invoice (${invoiceId})`,
+    });
 }

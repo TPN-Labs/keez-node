@@ -2,7 +2,7 @@ import { InvoiceRequest, Partner, PartnerReference } from '@/dto/createInvoiceRe
 import { InvoiceLineItem, InvoiceRequestV2 } from '@/dto/invoices';
 import { KeezValidationError } from '@/errors/KeezError';
 import { getCurrentDateNumber } from '@/helpers/currentDate';
-import { buildV1CurrencyFields, buildV2CurrencyFields } from '@/helpers/invoiceCurrency';
+import { buildCurrencyFields, checkV1CurrencyFields } from '@/helpers/invoiceCurrency';
 import { InvoiceDate, toDateNumber } from '@/helpers/invoiceDate';
 import { isBlank } from '@/helpers/isBlank';
 import { roundAmount } from '@/helpers/roundAmount';
@@ -119,7 +119,7 @@ function checkV2(problems: string[], invoice: InvoiceRequestV2): void {
         }
     }
     if (hasEveryLine) {
-        collect(problems, () => buildV2CurrencyFields(invoice));
+        collect(problems, () => buildCurrencyFields(invoice));
     }
 }
 
@@ -135,7 +135,7 @@ function checkV1(problems: string[], invoice: InvoiceRequest): void {
     if (isBlank(invoice.itemId)) {
         problems.push('itemId is required');
     }
-    collect(problems, () => buildV1CurrencyFields(invoice));
+    collect(problems, () => checkV1CurrencyFields(invoice));
 }
 
 function validate<T extends InvoiceRequest | InvoiceRequestV2>(

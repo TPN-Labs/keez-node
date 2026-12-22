@@ -1,50 +1,20 @@
-import axios, { AxiosInstance } from 'axios';
-import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { toApiError } from '@/helpers/apiError';
-import { encodeClientEid } from '@/helpers/encodePathId';
 import { requireId } from '@/helpers/requireId';
-
-interface SubmitEfacturaParams {
-    readonly baseDomain: string;
-    readonly appId: string;
-    readonly appClientId: string;
-    readonly bearerToken: string;
-    readonly invoiceId: string;
-    readonly httpClient?: AxiosInstance;
-    readonly signal?: AbortSignal;
-    readonly logger?: KeezLogger;
-}
+import { SendRequest } from '@/http/keezTransport';
 
 interface EfacturaResponse {
     uploadIndex?: string;
     externalId?: string;
 }
 
-export async function apiSubmitEfactura(params: SubmitEfacturaParams): Promise<string> {
-    const log = params.logger ?? noopLogger;
-    const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/invoices/efactura/submitted`;
-
-    const body = {
-        externalId: requireId(params.invoiceId),
-    };
-
-    try {
-        const response = await client.post<EfacturaResponse>(url, body, {
-            headers: {
-                Authorization: `Bearer ${params.bearerToken}`,
-                'Content-Type': 'application/json',
-            },
-            signal: params.signal,
-        });
-
-        return response.data.uploadIndex || response.data.externalId || 'SUBMITTED';
-    } catch (error) {
-        throw toApiError(error, {
-            operation: 'invoices.submitEfactura',
-            failure: 'Failed to submit invoice to eFactura',
-            logPrefix: `Error submitting to eFactura (${params.invoiceId})`,
-            log,
-        });
-    }
+export async function apiSubmitEfactura(send: SendRequest, invoiceId: string): Promise<string> {
+    const { data } = await send<EfacturaResponse>({
+        method: 'post',
+        path: ['invoices', 'efactura', 'submitted'],
+        body: { externalId: requireId(invoiceId) },
+        operation: 'invoices.submitEfactura',
+        failure: 'Failed to submit invoice to eFactura',
+        logPrefix: `Error submitting to eFactura (${invoiceId})`,
+        findProblem: response => (response.data == null ? 'no submission' : undefined),
+    });
+    return data.uploadIndex || data.externalId || 'SUBMITTED';
 }

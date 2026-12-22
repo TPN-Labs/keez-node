@@ -1,84 +1,45 @@
-import axios, { AxiosInstance } from 'axios';
 import { CreateItemRequest } from '@/dto/items';
 import { KeezApiError } from '@/errors/KeezError';
-import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { toApiError } from '@/helpers/apiError';
-import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
+import { SendRequest } from '@/http/keezTransport';
 import { toItemBody } from './itemMapper';
 
-interface CreateItemParams {
-    readonly baseDomain: string;
-    readonly appId: string;
-    readonly appClientId: string;
-    readonly bearerToken: string;
-    readonly item: CreateItemRequest;
-    readonly httpClient?: AxiosInstance;
-    readonly signal?: AbortSignal;
-    readonly logger?: KeezLogger;
-}
+const CREATE_ERROR = { failure: 'Failed to create item', logPrefix: 'Error creating item' };
 
-interface CreateItemWithIdParams extends CreateItemParams {
-    readonly externalId: string;
-}
+export async function apiCreateItem(send: SendRequest, item: CreateItemRequest): Promise<string> {
+    const operation = 'items.create';
+    const { data } = await send<{ externalId?: string } | null>({
+        method: 'post',
+        path: ['items'],
+        body: toCreateBody(item),
+        operation,
+        ...CREATE_ERROR,
+    });
 
-interface CreateItemResponse {
-    externalId?: string;
-}
-
-export async function apiCreateItem(params: CreateItemParams): Promise<string> {
-    const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/items`;
-
-    let externalId: string | undefined;
-    try {
-        const response = await client.post<CreateItemResponse>(url, toCreateBody(params.item), requestConfig(params));
-        externalId = response.data?.externalId;
-    } catch (error) {
-        throw toCreateError(params, error, 'items.create');
-    }
-
-    if (!externalId) {
+    if (!data?.externalId) {
         throw new KeezApiError('Keez accepted the item but did not return its external ID', undefined, undefined, {
-            operation: 'items.create',
+            operation,
         });
     }
-    return externalId;
+    return data.externalId;
 }
 
 /** Keez only accepts a caller-chosen ID through its replace endpoint, which does not echo it back. */
-export async function apiCreateItemWithId(params: CreateItemWithIdParams): Promise<string> {
-    const { externalId } = params;
-    const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/items/${encodePathId(externalId)}`;
-
-    try {
+export async function apiCreateItemWithId(
+    send: SendRequest,
+    externalId: string,
+    item: CreateItemRequest
+): Promise<string> {
+    await send({
+        method: 'put',
+        path: ['items', externalId],
         // The Keez usage page asks for the ID in the body, the replace page for it in the path
-        await client.put(url, { ...toCreateBody(params.item), externalId }, requestConfig(params));
-        return externalId;
-    } catch (error) {
-        throw toCreateError(params, error, 'items.createWithId');
-    }
+        body: { ...toCreateBody(item), externalId },
+        operation: 'items.createWithId',
+        ...CREATE_ERROR,
+    });
+    return externalId;
 }
 
 function toCreateBody(item: CreateItemRequest) {
     return { ...toItemBody(item), isActive: item.isActive ?? true };
-}
-
-function requestConfig(params: CreateItemParams) {
-    return {
-        headers: {
-            Authorization: `Bearer ${params.bearerToken}`,
-            'Content-Type': 'application/json',
-        },
-        signal: params.signal,
-    };
-}
-
-function toCreateError(params: CreateItemParams, error: unknown, operation: string): KeezApiError {
-    return toApiError(error, {
-        operation,
-        failure: 'Failed to create item',
-        logPrefix: 'Error creating item',
-        log: params.logger ?? noopLogger,
-    });
 }

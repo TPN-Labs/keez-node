@@ -1,43 +1,14 @@
-import axios, { AxiosInstance } from 'axios';
 import { UpdateItemRequest } from '@/dto/items';
-import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { toApiError } from '@/helpers/apiError';
-import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
+import { SendRequest } from '@/http/keezTransport';
 import { toItemBody } from './itemMapper';
 
-interface UpdateItemParams {
-    readonly baseDomain: string;
-    readonly appId: string;
-    readonly appClientId: string;
-    readonly bearerToken: string;
-    readonly itemId: string;
-    readonly item: UpdateItemRequest;
-    readonly httpClient?: AxiosInstance;
-    readonly signal?: AbortSignal;
-    readonly logger?: KeezLogger;
-}
-
-export async function apiUpdateItem(params: UpdateItemParams): Promise<void> {
-    const log = params.logger ?? noopLogger;
-    const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/items/${encodePathId(params.itemId)}`;
-
-    const body = toItemBody(params.item);
-
-    try {
-        await client.put(url, body, {
-            headers: {
-                Authorization: `Bearer ${params.bearerToken}`,
-                'Content-Type': 'application/json',
-            },
-            signal: params.signal,
-        });
-    } catch (error) {
-        throw toApiError(error, {
-            operation: 'items.update',
-            failure: 'Failed to update item',
-            logPrefix: `Error updating item (${params.itemId})`,
-            log,
-        });
-    }
+export async function apiUpdateItem(send: SendRequest, itemId: string, item: UpdateItemRequest): Promise<void> {
+    await send({
+        method: 'put',
+        path: ['items', itemId],
+        body: toItemBody(item),
+        operation: 'items.update',
+        failure: 'Failed to update item',
+        logPrefix: `Error updating item (${itemId})`,
+    });
 }
