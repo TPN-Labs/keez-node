@@ -39,6 +39,8 @@ const operations: [string, (api: KeezApi) => Promise<unknown>][] = [
     ['items.createWithId', api => api.items.createWithId('id-1', item)],
     ['items.update', api => api.items.update('id-1', { ...item, code: 'CODE' } as UpdateItemRequest)],
     ['items.patch', api => api.items.patch('id-1', { name: 'New name' })],
+    ['nomenclature.measureUnits', api => api.nomenclature.measureUnits()],
+    ['nomenclature.paymentTypes', api => api.nomenclature.paymentTypes()],
 ];
 
 describe('Structured error fields', () => {
@@ -217,6 +219,8 @@ describe('Structured error fields', () => {
         ['invoices.getById', 'GET', (api: KeezApi) => api.invoices.getById('id-1')],
         ['items.getAll', 'GET', (api: KeezApi) => api.items.getAll()],
         ['items.getById', 'GET', (api: KeezApi) => api.items.getById('id-1')],
+        ['nomenclature.measureUnits', 'GET', (api: KeezApi) => api.nomenclature.measureUnits()],
+        ['nomenclature.paymentTypes', 'GET', (api: KeezApi) => api.nomenclature.paymentTypes()],
     ])('should name %s when a successful response cannot be used', async (operation, method, call) => {
         mockApi(method).reply(200, 'null', { 'Content-Type': 'application/json' });
 
