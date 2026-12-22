@@ -2,7 +2,7 @@ import axios, { AxiosInstance } from 'axios';
 import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid } from '@/helpers/encodePathId';
 import { requireId } from '@/helpers/requireId';
 
@@ -40,6 +40,6 @@ export async function apiValidateInvoice(params: ValidateInvoiceParams): Promise
             log.error(`Error validating invoice (id: ${params.invoiceId}): ${errorMessage}`);
             throw new KeezApiError(`Failed to validate invoice: ${errorMessage}`, error.response?.status, error);
         }
-        throw new KeezApiError(`Failed to validate invoice: ${safeStringify(error)}`, undefined, error);
+        throw new KeezApiError(`Failed to validate invoice: ${getErrorMessage(error)}`, undefined, error);
     }
 }

@@ -1,10 +1,10 @@
-import axios, { AxiosInstance } from 'axios';
+import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { AllInvoicesResponse } from '@/dto/allInvoicesResponse';
 import { KeezApiError } from '@/errors/KeezError';
 import { InvoiceFilterParams } from '@/dto/invoices';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage, toUnexpectedResponseError } from '@/helpers/errorMessage';
 import { buildListQuery } from '@/helpers/buildListQuery';
 import { encodeClientEid } from '@/helpers/encodePathId';
 
@@ -34,29 +34,26 @@ export async function apiGetAllInvoices(params: GetAllInvoicesParams): Promise<A
         ]);
     }
 
+    let response: AxiosResponse<AllInvoicesResponse>;
     try {
-        const response = await client.get<AllInvoicesResponse>(url, {
+        response = await client.get<AllInvoicesResponse>(url, {
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
             },
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
-
-        if (!Array.isArray(response.data?.data)) {
-            throw new Error('Keez returned an invoice list without data');
-        }
-        // Passed on as Keez sent it, so fields missing from the types still reach the caller.
-        return response.data;
     } catch (error) {
         if (axios.isAxiosError(error)) {
-            const errorMessage = error.response?.data || error.message;
-            log.error(`Error getting all invoices: ${safeStringify(errorMessage)}`);
-            throw new KeezApiError(
-                `Failed to get all invoices: ${safeStringify(errorMessage)}`,
-                error.response?.status,
-                error
-            );
+            const errorMessage = getErrorMessage(error);
+            log.error(`Error getting all invoices: ${errorMessage}`);
+            throw new KeezApiError(`Failed to get all invoices: ${errorMessage}`, error.response?.status, error);
         }
-        throw new KeezApiError(`Failed to get all invoices: ${safeStringify(error)}`, undefined, error);
+        throw new KeezApiError(`Failed to get all invoices: ${getErrorMessage(error)}`, undefined, error);
     }
+
+    if (!Array.isArray(response.data?.data)) {
+        throw toUnexpectedResponseError('Failed to get all invoices', 'an invoice list without data', response, log);
+    }
+    // Passed on as Keez sent it, so fields missing from the types still reach the caller.
+    return response.data;
 }

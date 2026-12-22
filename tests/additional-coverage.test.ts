@@ -383,7 +383,7 @@ describe('Additional Coverage Tests', () => {
                         get: () => Promise.resolve({ data: { measureUnitId: MeasureUnit.PIECE } }),
                     } as unknown as AxiosInstance,
                 })
-            ).rejects.toThrow('Failed to patch item: "Peer reset connection"');
+            ).rejects.toThrow('Failed to patch item: Peer reset connection');
         });
     });
 

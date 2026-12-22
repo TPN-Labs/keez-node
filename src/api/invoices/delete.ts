@@ -2,7 +2,7 @@ import axios, { AxiosInstance } from 'axios';
 import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid } from '@/helpers/encodePathId';
 import { requireId } from '@/helpers/requireId';
 
@@ -35,14 +35,10 @@ export async function apiDeleteInvoice(params: DeleteInvoiceParams): Promise<voi
         });
     } catch (error) {
         if (axios.isAxiosError(error)) {
-            const errorMessage = error.response?.data || error.message;
-            log.error(`Error deleting invoice (${params.invoiceId}): ${safeStringify(errorMessage)}`);
-            throw new KeezApiError(
-                `Failed to delete invoice: ${safeStringify(errorMessage)}`,
-                error.response?.status,
-                error
-            );
+            const errorMessage = getErrorMessage(error);
+            log.error(`Error deleting invoice (${params.invoiceId}): ${errorMessage}`);
+            throw new KeezApiError(`Failed to delete invoice: ${errorMessage}`, error.response?.status, error);
         }
-        throw new KeezApiError(`Failed to delete invoice: ${safeStringify(error)}`, undefined, error);
+        throw new KeezApiError(`Failed to delete invoice: ${getErrorMessage(error)}`, undefined, error);
     }
 }

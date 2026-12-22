@@ -2,7 +2,7 @@ import axios, { AxiosInstance } from 'axios';
 import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
-import { safeStringify } from '@/helpers/safeStringify';
+import { getErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid } from '@/helpers/encodePathId';
 import { requireId } from '@/helpers/requireId';
 
@@ -42,14 +42,14 @@ export async function apiSubmitEfactura(params: SubmitEfacturaParams): Promise<s
         return response.data.uploadIndex || response.data.externalId || 'SUBMITTED';
     } catch (error) {
         if (axios.isAxiosError(error)) {
-            const errorMessage = error.response?.data || error.message;
-            log.error(`Error submitting to eFactura (${params.invoiceId}): ${safeStringify(errorMessage)}`);
+            const errorMessage = getErrorMessage(error);
+            log.error(`Error submitting to eFactura (${params.invoiceId}): ${errorMessage}`);
             throw new KeezApiError(
-                `Failed to submit invoice to eFactura: ${safeStringify(errorMessage)}`,
+                `Failed to submit invoice to eFactura: ${errorMessage}`,
                 error.response?.status,
                 error
             );
         }
-        throw new KeezApiError(`Failed to submit invoice to eFactura: ${safeStringify(error)}`, undefined, error);
+        throw new KeezApiError(`Failed to submit invoice to eFactura: ${getErrorMessage(error)}`, undefined, error);
     }
 }

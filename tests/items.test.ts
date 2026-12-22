@@ -238,7 +238,9 @@ describe('Keez API Items', () => {
     it('should report the cause when Keez answers with an unexpected body', async () => {
         nock(baseDomain).get(itemsPath).reply(200, '<html></html>');
 
-        await expect(keezApi.getAllItems()).rejects.toThrow(/Failed to get all items: .*map is not a function/);
+        await expect(keezApi.getAllItems()).rejects.toThrow(
+            'Failed to get all items: Keez returned an item list that is not an array (HTTP 200): <html></html>'
+        );
     });
 
     describe('updateItem', () => {
