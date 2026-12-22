@@ -73,7 +73,7 @@ describe('Additional Coverage Tests', () => {
                     cityName: 'Bucharest',
                     countryCode: 'RO',
                     countryName: 'Romania',
-                    countyCode: 'RO.B',
+                    countyCode: 'RO-B',
                     countyName: 'Bucharest',
                     identificationNumber: '12345678',
                     isLegalPerson: false,
@@ -107,7 +107,7 @@ describe('Additional Coverage Tests', () => {
                 paymentTypeId: 3,
                 referenceCurrencyCode: 'RON',
                 series: 'PDI',
-                status: 'draft',
+                status: 'Draft',
                 vatAmount: 19,
                 vatOnCollection: false,
             };

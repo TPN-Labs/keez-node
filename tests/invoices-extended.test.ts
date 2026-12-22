@@ -130,7 +130,7 @@ describe('Keez API Invoices Extended', () => {
                     identificationNumber: '123456',
                     countryCode: 'RO',
                     countryName: 'Romania',
-                    countyCode: 'B',
+                    countyCode: 'RO-B',
                     countyName: 'Bucuresti',
                     cityName: 'Bucuresti',
                     addressDetails: 'Test Address',
