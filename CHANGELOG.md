@@ -26,8 +26,8 @@ rename that section to the new version when releasing. For versions before 1.3.0
 - `originalError` is no longer an axios error. Read `originalError.status` and `originalError.responseData` ([#166](https://github.com/TPN-Labs/keez-node/pull/166)).
 - An invoice with a `referenceCurrencyCode` that lacks the exchange rate or the `*Currency` amounts throws an error
   ([#158](https://github.com/TPN-Labs/keez-node/pull/158)).
-- An invoice in a foreign currency with an `exchangeRate` or `*Currency` amounts, but without a
-  `referenceCurrencyCode`, throws an error. Keez dropped the rate and those amounts and billed the plain amounts in
+- An invoice in a foreign currency with an `exchangeRate` other than 1 or `*Currency` amounts, but without a
+  `referenceCurrencyCode` that names a second currency, throws an error. Keez dropped the rate and those amounts and billed the plain amounts in
   the foreign currency, so 482 RON sent next to 100 EUR was issued as 482 EUR. Put the foreign currency amounts in the
   plain fields, or set `referenceCurrencyCode`. Review the invoices you created that way, with any version. See
   "Foreign currency invoices" in the README.

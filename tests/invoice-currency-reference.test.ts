@@ -136,9 +136,56 @@ describe('a foreign currency invoice without a referenceCurrencyCode', () => {
         expect(problems[0]).toMatch(/^referenceCurrencyCode is required /);
     });
 
+    // A rate that is set says a second currency was meant, and 0 is what a failed rate lookup returns
+    it.each([0, -1, NaN, 4.82])('is rejected with exchange rate %s', exchangeRate => {
+        const problems = problemsOf({ ...eurInvoice, exchangeRate });
+
+        expect(problems).toEqual([expect.stringMatching(/^referenceCurrencyCode is required /)]);
+    });
+
     it('is accepted in the v1 format with plain amounts only', () => {
         expect(problemsOf(eurV1)).toEqual([]);
         expect(currencyKeys(buildInvoiceBody(eurV1))).toEqual([]);
+    });
+});
+
+// Keez bills the plain amounts in `currencyCode` whatever else is sent, so a second set in the same currency can
+// only be a mix-up of the two sets.
+describe('a foreign currency invoice whose referenceCurrencyCode is its own currency', () => {
+    const sameCurrency = { ...eurInvoice, referenceCurrencyCode: 'EUR' };
+
+    it.each([undefined, 1])('is sent with its plain amounts only, with exchange rate %s', exchangeRate => {
+        const invoice = { ...sameCurrency, exchangeRate };
+
+        expect(problemsOf(invoice)).toEqual([]);
+
+        const body = buildInvoiceBody(invoice);
+        expect(body).toMatchObject({ currencyCode: 'EUR', referenceCurrencyCode: 'EUR', grossAmount: 121 });
+        expect(currencyKeys(body)).toEqual([]);
+    });
+
+    it('treats the codes as the same whatever their letter case', () => {
+        expect(problemsOf({ ...sameCurrency, currencyCode: 'eur' })).toEqual([]);
+    });
+
+    it.each<[string, Partial<InvoiceRequestV2>]>([
+        ['a RON rate', { exchangeRate: 4.82 }],
+        ['a rate of 0', { exchangeRate: 0 }],
+        ['line amounts in another currency', { exchangeRate: 1, items: [{ ...eurLine, ...ronCounterpart }] }],
+        ['a rate and a second set of amounts', { exchangeRate: 4.82, items: [{ ...eurLine, ...ronCounterpart }] }],
+    ])('is rejected with %s', (_name, fields) => {
+        const invoice = { ...sameCurrency, ...fields };
+
+        const problems = problemsOf(invoice);
+
+        expect(problems).toEqual([expect.stringMatching(/^referenceCurrencyCode must differ from currencyCode /)]);
+        expect(() => buildInvoiceBody(invoice)).toThrow(KeezValidationError);
+    });
+
+    it('is rejected in the v1 format with a RON rate', () => {
+        const problems = problemsOf({ ...eurV1, referenceCurrencyCode: 'EUR', exchangeRate: 4.82 });
+
+        expect(problems).toEqual([expect.stringMatching(/^referenceCurrencyCode must differ from currencyCode /)]);
     });
 });
 

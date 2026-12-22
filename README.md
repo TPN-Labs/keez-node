@@ -766,7 +766,8 @@ Checked on Keez staging, on the stored invoices and on their PDFs:
 - **Without a `referenceCurrencyCode`, Keez drops `exchangeRate` and the `*Currency` amounts** and bills the plain
   amounts in `currencyCode`. An invoice with `currencyCode: 'EUR'`, `netAmount: 482` and `netAmountCurrency: 100` is
   issued for 482 EUR, not 100 EUR. The library therefore throws a `KeezValidationError` when an invoice in a foreign
-  currency has an `exchangeRate` other than 1 or a `*Currency` amount, but no `referenceCurrencyCode`.
+  currency has an `exchangeRate` other than 1 or a `*Currency` amount, but no second currency: no
+  `referenceCurrencyCode`, or one equal to `currencyCode`.
 - For a EUR invoice with EUR amounts only, Keez adds the RON totals itself, at the BNR rate of the document date.
 - Keez rejects an invoice in a foreign currency for a partner in Romania, and a RON invoice for a partner abroad.
   For a Romanian partner, use a RON invoice priced in EUR.

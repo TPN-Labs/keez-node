@@ -400,10 +400,11 @@ describe('missing currency data', () => {
         await expect(createdBody({ ...eurV1, exchangeRate })).rejects.toThrow('exchangeRate');
     });
 
-    it('still requires currency amounts when EUR -> EUR carries a RON rate', async () => {
+    // The plain amounts of such an invoice are billed in EUR, so a RON rate can only come from mixing up the two sets
+    it('rejects a RON rate when EUR -> EUR names no second currency', async () => {
         const invoice = { ...eurV2, ...eurToEurHeader, exchangeRate: 4.82, items: [plainItem] };
 
-        await expect(createdBody(invoice)).rejects.toThrow('items[0].unitPriceCurrency');
+        await expect(createdBody(invoice)).rejects.toThrow('referenceCurrencyCode must differ from currencyCode');
     });
 });
 
