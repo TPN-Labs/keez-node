@@ -4,6 +4,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { apiGetItemById } from './getById';
 import { toItemBody } from './itemMapper';
 
 interface PatchItemParams {
@@ -20,9 +21,12 @@ interface PatchItemParams {
 export async function apiPatchItem(params: PatchItemParams): Promise<void> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${params.itemId}`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${encodeURIComponent(params.itemId)}`;
 
-    const body = toItemBody(params.item);
+    // Keez rejects a patch without measureUnitId but ignores its value. Sending the
+    // current one keeps the item unchanged even if Keez starts to apply it.
+    const { measureUnitId } = await apiGetItemById(params);
+    const body = { ...toItemBody(params.item), measureUnitId };
 
     try {
         await client.patch(url, body, {

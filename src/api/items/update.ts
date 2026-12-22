@@ -20,7 +20,7 @@ interface UpdateItemParams {
 export async function apiUpdateItem(params: UpdateItemParams): Promise<void> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${params.itemId}`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${encodeURIComponent(params.itemId)}`;
 
     const body = toItemBody(params.item);
 

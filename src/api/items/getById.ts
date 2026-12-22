@@ -19,7 +19,7 @@ interface GetItemByIdParams {
 export async function apiGetItemById(params: GetItemByIdParams): Promise<ItemResponse> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${params.itemId}`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${encodeURIComponent(params.itemId)}`;
 
     try {
         const response = await client.get<ItemResponse>(url, {

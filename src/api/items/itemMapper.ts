@@ -1,10 +1,11 @@
-import { ItemResponse, PatchItemRequest } from '@/dto/items';
+import { ItemResponse, PatchItemRequest, UpdateItemRequest } from '@/dto/items';
 
 /**
  * Picks the writable Keez item fields, so read-only ones (e.g. from a fetched item) are never sent.
+ * Each field is read by name because spreading would skip getters, e.g. those of an ORM document.
  * Fields left undefined are dropped when the body is serialized to JSON.
  */
-export function toItemBody(item: PatchItemRequest): PatchItemRequest {
+export function toItemBody(item: PatchItemRequest & Partial<UpdateItemRequest>): Partial<UpdateItemRequest> {
     return {
         name: item.name,
         code: item.code,
@@ -24,6 +25,7 @@ export function toItemResponse(item: ItemResponse): ItemResponse {
         name: item.name,
         code: item.code,
         categoryExternalId: item.categoryExternalId,
+        categoryName: item.categoryName,
         currencyCode: item.currencyCode,
         isActive: item.isActive,
         measureUnitId: item.measureUnitId,

@@ -225,12 +225,7 @@ describe('Edge Cases and Response Variations Tests', () => {
 
     describe('Token Refresh on Multiple Calls', () => {
         it('should reuse token for consecutive calls when still valid', async () => {
-            const mockItems = {
-                first: 0,
-                last: 0,
-                recordsCount: 0,
-                data: [],
-            };
+            const mockItems: unknown[] = [];
 
             // First call generates token
             nock(baseDomain).get(`/api/v1.0/public-api/${clientEid}/items`).reply(200, mockItems);

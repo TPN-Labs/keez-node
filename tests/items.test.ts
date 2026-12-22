@@ -2,9 +2,10 @@ import nock from 'nock';
 import { KeezApi } from '@/keezApi';
 import { ItemCategory } from '@/config/itemCategory';
 import { MeasureUnit } from '@/config/measureUnit';
-import { CreateItemRequest, UpdateItemRequest } from '@/dto/items';
+import { CreateItemRequest, ItemResponse, UpdateItemRequest } from '@/dto/items';
 
-// Payloads follow the public Keez item model, not recorded staging traffic:
+// Fields follow the public Keez item model. The list is a bare array and a patch needs
+// measureUnitId, as observed on staging (see PR #159):
 // https://app.keez.ro/help/api/data_models_item.html
 describe('Keez API Items', () => {
     let keezApi: KeezApi;
@@ -17,6 +18,7 @@ describe('Keez API Items', () => {
         name: 'Haina rosie',
         code: 'HN_ROS001',
         categoryExternalId: 'GOODS_NONFOOD',
+        categoryName: 'Bunuri non-alimentare',
         currencyCode: 'RON',
         isActive: true,
         measureUnitId: 1,
@@ -25,6 +27,8 @@ describe('Keez API Items', () => {
         exciseValue: 0,
         isStockable: false,
     };
+
+    const keezItemResponse: ItemResponse = { ...keezItem, categoryExternalId: ItemCategory.GOODS_NONFOOD };
 
     /** Replies to a write and captures the JSON body that was actually sent. */
     function captureBody(method: 'post' | 'put' | 'patch', path: string, reply?: object) {
@@ -58,26 +62,35 @@ describe('Keez API Items', () => {
     });
 
     describe('getAllItems', () => {
-        it('should return every documented item field', async () => {
-            nock(baseDomain)
-                .get(itemsPath)
-                .reply(200, { first: 0, last: 1, recordsCount: 1, data: [keezItem] });
+        it('should map the bare array returned by Keez', async () => {
+            const inactive = { ...keezItem, externalId: 'item-2', isActive: false };
+            nock(baseDomain).get(itemsPath).reply(200, [keezItem, inactive]);
 
-            const result = await keezApi.getAllItems();
-
-            expect(result).toEqual({ first: 0, last: 1, recordsCount: 1, data: [keezItem] });
+            await expect(keezApi.getAllItems()).resolves.toEqual({
+                first: 0,
+                last: 1,
+                recordsCount: 2,
+                data: [keezItem, inactive],
+            });
         });
 
-        it('should fetch items with pagination', async () => {
-            nock(baseDomain)
-                .get(itemsPath)
-                .query({ offset: '10', count: '10' })
-                .reply(200, { first: 10, last: 19, recordsCount: 50, data: [] });
+        it('should return an empty list', async () => {
+            nock(baseDomain).get(itemsPath).reply(200, []);
 
-            const result = await keezApi.getAllItems({ offset: 10, count: 10 });
-
-            expect(result.first).toBe(10);
+            await expect(keezApi.getAllItems()).resolves.toEqual({ first: 0, last: -1, recordsCount: 0, data: [] });
         });
+
+        it.each([{ offset: 10, count: 1 }, { offset: 10 }, { count: 1 }])(
+            'should not report a total for the page %j',
+            async page => {
+                nock(baseDomain).get(itemsPath).query(page).reply(200, [keezItem]);
+
+                const result = await keezApi.getAllItems(page);
+
+                const first = page.offset ?? 0;
+                expect(result).toEqual({ first, last: first, recordsCount: undefined, data: [keezItem] });
+            }
+        );
     });
 
     describe('getItemByExternalId', () => {
@@ -93,12 +106,13 @@ describe('Keez API Items', () => {
             name: 'Servicii',
             currencyCode: 'RON',
             categoryExternalId: ItemCategory.MISCSRV,
+            measureUnitId: MeasureUnit.PIECE,
         };
 
         it('should post the documented body and default isActive to true', async () => {
             const captured = captureBody('post', itemsPath, { externalId: 'new-item-id' });
 
-            const result = await keezApi.createItem({ ...minimalItem, measureUnitId: MeasureUnit.PIECE });
+            const result = await keezApi.createItem(minimalItem);
 
             expect(result).toBe('new-item-id');
             expect(captured.body).toEqual({
@@ -129,19 +143,87 @@ describe('Keez API Items', () => {
             expect(captured.body).toEqual(item);
         });
 
-        it('should create through PUT when the caller supplies an externalId', async () => {
+        it('should create a new item when copying a fetched one', async () => {
+            const captured = captureBody('post', itemsPath, { externalId: 'copy-id' });
+
+            await expect(keezApi.createItem({ ...keezItemResponse, name: 'Copy' })).resolves.toBe('copy-id');
+
+            const {
+                externalId: _externalId,
+                lastPrice: _lastPrice,
+                categoryName: _categoryName,
+                ...writable
+            } = keezItem;
+            expect(captured.body).toEqual({ ...writable, name: 'Copy' });
+        });
+
+        it('should read fields exposed as getters', async () => {
+            const captured = captureBody('post', itemsPath, { externalId: 'new-item-id' });
+            class ItemDocument implements CreateItemRequest {
+                get name() {
+                    return minimalItem.name;
+                }
+                get currencyCode() {
+                    return minimalItem.currencyCode;
+                }
+                get categoryExternalId() {
+                    return minimalItem.categoryExternalId;
+                }
+                get measureUnitId() {
+                    return minimalItem.measureUnitId;
+                }
+            }
+
+            await keezApi.createItem(new ItemDocument());
+
+            expect(captured.body).toEqual({ ...minimalItem, isActive: true });
+        });
+
+        it.each([{}, ''])('should fail when Keez returns no ID: %j', async reply => {
+            nock(baseDomain).post(itemsPath).reply(200, reply);
+
+            await expect(keezApi.createItem(minimalItem)).rejects.toThrow('did not return its external ID');
+        });
+    });
+
+    describe('createItemWithId', () => {
+        const item: CreateItemRequest = {
+            name: 'Servicii',
+            currencyCode: 'RON',
+            categoryExternalId: ItemCategory.MISCSRV,
+            measureUnitId: MeasureUnit.PIECE,
+        };
+
+        it('should create through PUT with the ID in the path and the body', async () => {
             const captured = captureBody('put', `${itemsPath}/my%2Fitem`);
 
-            const result = await keezApi.createItem({ ...minimalItem, externalId: 'my/item' });
+            await expect(keezApi.items.createWithId('my/item', item)).resolves.toBe('my/item');
 
-            expect(result).toBe('my/item');
-            expect(captured.body).toEqual({
-                name: 'Servicii',
-                currencyCode: 'RON',
-                isActive: true,
-                categoryExternalId: 'MISCSRV',
-            });
+            expect(captured.body).toEqual({ ...item, isActive: true, externalId: 'my/item' });
         });
+
+        it('should report a rejected request', async () => {
+            nock(baseDomain).put(`${itemsPath}/SKU-1`).reply(400, { Message: 'Invalid' });
+
+            await expect(keezApi.createItemWithId('SKU-1', item)).rejects.toMatchObject({ statusCode: 400 });
+        });
+
+        it('should reject an empty ID', async () => {
+            await expect(keezApi.createItemWithId('', item)).rejects.toThrow('external ID is required');
+        });
+    });
+
+    it('should encode reserved characters in item IDs', async () => {
+        const path = `${itemsPath}/SKU%231%3F`;
+        nock(baseDomain).get(path).times(2).reply(200, keezItem);
+        captureBody('put', path);
+        captureBody('patch', path);
+
+        await keezApi.getItemByExternalId('SKU#1?');
+        await keezApi.updateItem('SKU#1?', keezItemResponse);
+        await keezApi.patchItem('SKU#1?', { name: 'x' });
+
+        expect(nock.isDone()).toBe(true);
     });
 
     describe('updateItem', () => {
@@ -171,7 +253,12 @@ describe('Keez API Items', () => {
             const fetched = await keezApi.getItemByExternalId(keezItem.externalId);
             await keezApi.updateItem(fetched.externalId, { ...fetched, name: 'Haina verde' });
 
-            const { externalId: _externalId, lastPrice: _lastPrice, ...writable } = keezItem;
+            const {
+                externalId: _externalId,
+                lastPrice: _lastPrice,
+                categoryName: _categoryName,
+                ...writable
+            } = keezItem;
             expect(captured.body).toEqual({ ...writable, name: 'Haina verde' });
         });
     });
@@ -183,16 +270,18 @@ describe('Keez API Items', () => {
             { currencyCode: 'EUR' },
             { categoryExternalId: ItemCategory.ITSRV },
             { isActive: false },
-            { measureUnitId: MeasureUnit.PIECE },
             { hasExcise: false },
             { exciseValue: 0 },
             { isStockable: false },
-        ])('should send only the changed field: %j', async patch => {
+        ])('should send the change with the current measure unit: %j', async patch => {
+            nock(baseDomain)
+                .get(`${itemsPath}/item-123`)
+                .reply(200, { ...keezItem, measureUnitId: MeasureUnit.HOUR });
             const captured = captureBody('patch', `${itemsPath}/item-123`);
 
             await expect(keezApi.patchItem('item-123', patch)).resolves.toBeUndefined();
 
-            expect(captured.body).toEqual(patch);
+            expect(captured.body).toEqual({ ...patch, measureUnitId: MeasureUnit.HOUR });
         });
     });
 });

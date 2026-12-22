@@ -1,6 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
-import { AllItemsResponse, ItemFilterParams } from '@/dto/items';
-import { KeezApiError } from '@/errors/KeezError';
+import { AllItemsResponse, ItemFilterParams, ItemResponse } from '@/dto/items';
+import { KeezApiError, KeezError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
@@ -20,8 +20,15 @@ interface GetAllItemsParams {
 function buildFilter(params: ItemFilterParams): string {
     const { name, code, categoryExternalId, currencyCode, isActive } = params;
     return Object.entries({ name, code, categoryExternalId, currencyCode, isActive })
-        .filter(([, value]) => value !== undefined && value !== '')
-        .map(([property, value]) => `${property}[eq]:${value}`)
+        .filter(([, value]) => value != null && value !== '')
+        .map(([property, value]) => {
+            // Keez splits on "and" in any letter case, documents no way to escape it, and
+            // silently drops the part after it, so the call would return wrong items.
+            if (/\sand(\s|$)/i.test(String(value))) {
+                throw new KeezError(`Invalid "${property}" filter: Keez filter values cannot contain the word "and"`);
+            }
+            return `${property}[eq]:${value}`;
+        })
         .join(' AND ');
 }
 
@@ -49,19 +56,23 @@ export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItem
     }
 
     try {
-        const response = await client.get<AllItemsResponse>(url, {
+        const response = await client.get<ItemResponse[]>(url, {
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
             },
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
 
-        const responseObject = response.data;
+        // Unlike invoices, items come as a bare array without any paging details
+        const data = response.data.map(toItemResponse);
+        const first = params.filterParams?.offset ?? 0;
+        const isPaginated = Boolean(params.filterParams?.offset || params.filterParams?.count);
+
         return {
-            first: responseObject.first,
-            last: responseObject.last,
-            recordsCount: responseObject.recordsCount,
-            data: responseObject.data.map(toItemResponse),
+            first,
+            last: first + data.length - 1,
+            recordsCount: isPaginated ? undefined : data.length,
+            data,
         };
     } catch (error) {
         if (axios.isAxiosError(error)) {

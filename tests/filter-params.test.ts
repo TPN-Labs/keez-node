@@ -1,5 +1,6 @@
 import nock from 'nock';
 import { KeezApi } from '@/keezApi';
+import { ItemFilterParams } from '@/dto/items';
 
 describe('Filter Parameters Tests', () => {
     let keezApi: KeezApi;
@@ -132,21 +133,17 @@ describe('Filter Parameters Tests', () => {
     });
 
     describe('Item Filter Parameters', () => {
-        const mockItemsResponse = {
-            first: 0,
-            last: 0,
-            recordsCount: 1,
-            data: [
-                {
-                    externalId: 'item-1',
-                    name: 'Test Item',
-                    code: 'TI001',
-                    categoryExternalId: 'MISCSRV',
-                    currencyCode: 'RON',
-                    isActive: true,
-                },
-            ],
-        };
+        const mockItemsResponse = [
+            {
+                externalId: 'item-1',
+                name: 'Test Item',
+                code: 'TI001',
+                categoryExternalId: 'MISCSRV',
+                currencyCode: 'RON',
+                measureUnitId: 1,
+                isActive: true,
+            },
+        ];
 
         // Keez takes a single `filter` expression: {property}[{operator}]:{value} [AND ...]
         it.each([
@@ -184,6 +181,38 @@ describe('Filter Parameters Tests', () => {
                 count: 10,
             });
             expect(result.data).toHaveLength(1);
+        });
+
+        it('should ignore null filters passed by untyped callers', async () => {
+            nock(baseDomain)
+                .get(`/api/v1.0/public-api/${clientEid}/items`)
+                .query({ filter: 'isActive[eq]:true' })
+                .reply(200, mockItemsResponse);
+
+            const params = { name: null, code: '', isActive: true } as unknown as ItemFilterParams;
+            await expect(keezApi.getAllItems(params)).resolves.toMatchObject({ recordsCount: 1 });
+        });
+
+        it.each(['Design and Development', 'x AND isActive[eq]:false', 'Design And', 'a\tand\tb'])(
+            'should reject the filter value %j because Keez would split it',
+            async name => {
+                const listRequest = nock(baseDomain)
+                    .get(`/api/v1.0/public-api/${clientEid}/items`)
+                    .query(true)
+                    .reply(200, mockItemsResponse);
+
+                await expect(keezApi.getAllItems({ name })).rejects.toThrow(/"name" filter.*the word "and"/);
+                expect(listRequest.isDone()).toBe(false);
+            }
+        );
+
+        it('should accept filter values that contain "and" only inside a word', async () => {
+            nock(baseDomain)
+                .get(`/api/v1.0/public-api/${clientEid}/items`)
+                .query({ filter: 'name[eq]:Brand Andrei' })
+                .reply(200, mockItemsResponse);
+
+            await expect(keezApi.getAllItems({ name: 'Brand Andrei' })).resolves.toMatchObject({ recordsCount: 1 });
         });
     });
 });
