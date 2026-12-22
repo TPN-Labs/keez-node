@@ -19,6 +19,9 @@ Report it privately through GitHub instead:
 [Report a vulnerability](https://github.com/TPN-Labs/keez-node/security/advisories/new)
 (the "Security" tab of this repository, then "Report a vulnerability").
 
+If that page is not available, open an issue that only asks the maintainers for a private way to reach them. Do
+not describe the problem in it, not even in general terms.
+
 Include:
 
 - the version of `keez-invoicing` and of Node.js,
