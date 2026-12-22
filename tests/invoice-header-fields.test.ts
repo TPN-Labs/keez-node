@@ -3,6 +3,7 @@ import { apiCreateInvoice } from '../src/api/invoices/create';
 import { apiUpdateInvoice } from '../src/api/invoices/update';
 import { InvoiceLineItem, InvoiceRequestV2 } from '../src/dto/invoices';
 import { PaymentType } from '../src/config/paymentType';
+import { noopLogger } from '../src/helpers/keezLogger';
 
 const STAGING_DOMAIN = 'https://staging.keez.ro';
 const INVOICES_PATH = '/api/v1.0/public-api/test-client-eid/invoices';
@@ -125,6 +126,22 @@ describe('externalId of a v2 invoice', () => {
     test('should be sent on create', async () => {
         expect(await sendCreate(invoice({ externalId: 'order-42' }))).toMatchObject({ externalId: 'order-42' });
     });
+
+    test.each([
+        ['another ID', 'generated', 1],
+        ['the same ID', 'order-42', 0],
+    ])(
+        'should return the ID from Keez and warn only when it is not the chosen one (%s)',
+        async (_name, returnedId, warnings) => {
+            nock(STAGING_DOMAIN).post(INVOICES_PATH).reply(201, { externalId: returnedId });
+            const logger = { ...noopLogger, warn: jest.fn() };
+
+            const result = await apiCreateInvoice({ ...params, invoice: invoice({ externalId: 'order-42' }), logger });
+
+            expect(result).toBe(returnedId);
+            expect(logger.warn).toHaveBeenCalledTimes(warnings);
+        }
+    );
 
     test('should not be sent on update, where the invoice is chosen by the ID in the URL', async () => {
         expect(await sendUpdate(invoice({ externalId: 'order-42' }))).not.toHaveProperty('externalId');

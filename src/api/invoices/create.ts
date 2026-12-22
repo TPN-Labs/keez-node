@@ -98,7 +98,13 @@ export async function apiCreateInvoice(params: CreateInvoiceParams): Promise<str
             timeout: HTTP_REQUEST_TIMEOUT_MS,
         });
 
-        return response.data.externalId;
+        const { externalId } = response.data;
+        const chosenId = isV2Invoice(params.invoice) ? params.invoice.externalId : undefined;
+        // Not an error: the invoice exists, and the caller needs the ID that Keez gave it.
+        if (chosenId != null && externalId !== chosenId) {
+            log.warn(`Keez created the invoice with external ID ${externalId} instead of ${chosenId}`);
+        }
+        return externalId;
     } catch (error) {
         if (axios.isAxiosError(error)) {
             const errorMessage = getValidationErrorMessage(error);
