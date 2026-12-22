@@ -638,6 +638,7 @@ Invalid input throws a `KeezValidationError` without making any HTTP request, ex
   - a new natural person has no `addressDetails`, which Keez requires even with a CNP
   - `discountPercent` of a `'Percent'` discount is missing, or is 100 or more
   - `discountNetValue` of a line is not below its `originalNetAmount`: Keez also rejects a full discount
+  - an amount of a v1 invoice is not a number, e.g. `'482,00'`
   - a line does not have the `discountType` of a global discount, or the `discountPercent` of a `'Percent'` one
   - the exchange rate or a currency amount is missing, see [Foreign currency invoices](#foreign-currency-invoices)
 

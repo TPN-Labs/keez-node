@@ -3,6 +3,7 @@ import nock from 'nock';
 import { apiGenerateToken } from '@/api/authorise';
 import { KeezApi } from '@/keezApi';
 import { KeezAuthError } from '@/errors/KeezError';
+import { noopLogger } from '@/helpers/keezLogger';
 
 const DOMAIN = 'https://staging.keez.ro';
 const TOKEN_PATH = '/idp/connect/token';
@@ -106,7 +107,15 @@ describe('token response', () => {
         const interceptor = axios.interceptors.response.use(undefined, () => undefined);
 
         try {
-            await expect(apiGenerateToken({ baseDomain: DOMAIN, appId: 'app', apiSecret: 'secret' })).rejects.toThrow(
+            await expect(
+                apiGenerateToken({
+                    baseDomain: DOMAIN,
+                    appId: 'app',
+                    apiSecret: 'secret',
+                    httpClient: axios,
+                    logger: noopLogger,
+                })
+            ).rejects.toThrow(
                 'Unexpected token response: access_token is missing or not a string (HTTP status unknown)'
             );
         } finally {
