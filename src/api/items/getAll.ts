@@ -57,6 +57,14 @@ export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItem
     if (!Array.isArray(response.data)) {
         throw toUnexpectedResponseError('Failed to get all items', 'an item list that is not an array', response, log);
     }
+    if (response.data.some(item => !item || typeof item !== 'object')) {
+        throw toUnexpectedResponseError(
+            'Failed to get all items',
+            'an item list with an entry that is not an object',
+            response,
+            log
+        );
+    }
     const data = response.data.map(toItemResponse);
     const first = filterParams?.offset ?? 0;
     const isPaginated = filterParams?.offset != null || filterParams?.count != null;

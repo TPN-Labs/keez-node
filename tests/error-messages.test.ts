@@ -138,6 +138,17 @@ describe('Error messages', () => {
             expect(error.message).toContain('(HTTP 200): {"recordsCount":0}');
         });
 
+        it('should reject an item list with an entry that is not an object', async () => {
+            nock(BASE_DOMAIN).get(`${API_PATH}/items`).reply(200, [null]);
+
+            const error = await catchError(keezApi.getAllItems());
+
+            expect(error.message).toBe(
+                'Failed to get all items: Keez returned an item list with an entry that is not an object (HTTP 200): [null]'
+            );
+            expect(error.statusCode).toBe(200);
+        });
+
         it('should reject an array where a single item is expected', async () => {
             nock(BASE_DOMAIN).get(`${API_PATH}/items/id-1`).reply(200, []);
 
