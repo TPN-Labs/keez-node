@@ -30,5 +30,8 @@ export {
     AllItemsResponse,
 } from './dist/types/src/dto/items/index.js';
 
+// Nomenclature DTOs
+export { MeasureUnitResponse, PaymentTypeResponse } from './dist/types/src/dto/nomenclature/index.js';
+
 // Auth DTOs
 export { AuthResponse } from './dist/types/src/dto/authResponse.js';
