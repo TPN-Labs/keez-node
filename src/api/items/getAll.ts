@@ -4,6 +4,7 @@ import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { buildListQuery } from '@/helpers/buildListQuery';
 
 interface GetAllItemsParams {
     readonly baseDomain: string;
@@ -43,27 +44,13 @@ export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItem
     const client = params.httpClient ?? axios;
     let url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items`;
 
-    if (params.filterParams) {
-        const queryParams = new URLSearchParams();
-        if (params.filterParams.offset !== undefined) {
-            queryParams.append('offset', params.filterParams.offset.toString());
-        }
-        if (params.filterParams.count !== undefined) {
-            queryParams.append('count', params.filterParams.count.toString());
-        }
-        if (params.filterParams.itemName) {
-            queryParams.append('itemName', params.filterParams.itemName);
-        }
-        if (params.filterParams.itemCode) {
-            queryParams.append('itemCode', params.filterParams.itemCode);
-        }
-        if (params.filterParams.isActive !== undefined) {
-            queryParams.append('isActive', params.filterParams.isActive.toString());
-        }
-        const queryString = queryParams.toString();
-        if (queryString) {
-            url += `?${queryString}`;
-        }
+    const { filterParams } = params;
+    if (filterParams) {
+        url += buildListQuery(filterParams, [
+            { option: 'itemName', target: 'name[like]', value: filterParams.itemName },
+            { option: 'itemCode', target: 'code', value: filterParams.itemCode },
+            { option: 'isActive', target: 'isActive', value: filterParams.isActive },
+        ]);
     }
 
     try {

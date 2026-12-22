@@ -1,0 +1,59 @@
+import { PaginationParams } from '@/dto/common/paginationParams';
+import { OrderBy } from '@/dto/common/orderParams';
+import { KeezError } from '@/errors/KeezError';
+
+const SEPARATOR = ' AND ';
+
+export interface FilterCondition {
+    /** Name of the option the caller set, used in error messages. */
+    readonly option: string;
+    /** Keez property, with its operator if it is not the default `eq`, e.g. `documentDate[gte]`. */
+    readonly target: string;
+    readonly value: string | number | boolean | undefined;
+}
+
+interface ListParams extends PaginationParams {
+    readonly order?: ReadonlyArray<OrderBy<string>>;
+}
+
+/**
+ * Builds the query string of a Keez list endpoint, including the leading `?`.
+ * Keez ignores parameters other than `offset`, `count`, `order` and `filter`,
+ * so every condition has to go into the single `filter` expression.
+ */
+export function buildListQuery(params: ListParams, conditions: ReadonlyArray<FilterCondition>): string {
+    const query = new URLSearchParams();
+    if (params.offset !== undefined) {
+        query.append('offset', params.offset.toString());
+    }
+    if (params.count !== undefined) {
+        query.append('count', params.count.toString());
+    }
+
+    const filter = conditions
+        .filter(({ value }) => value !== undefined && value !== '')
+        .map(formatCondition)
+        .join(SEPARATOR);
+    if (filter) {
+        query.append('filter', filter);
+    }
+
+    const order = (params.order ?? [])
+        .map(({ property, direction }) => `${property} ${direction ?? 'ASC'}`)
+        .join(SEPARATOR);
+    if (order) {
+        query.append('order', order);
+    }
+
+    const queryString = query.toString();
+    return queryString ? `?${queryString}` : '';
+}
+
+function formatCondition({ option, target, value }: FilterCondition): string {
+    // Keez documents no way to escape the separator. Sending it would change
+    // the meaning of the filter and could silently return the wrong records.
+    if (/\sAND(\s|$)/.test(String(value))) {
+        throw new KeezError(`Invalid "${option}" filter: Keez filter values cannot contain "${SEPARATOR}"`);
+    }
+    return `${target}:${value}`;
+}

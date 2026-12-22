@@ -45,7 +45,7 @@ describe('Keez API Invoices Extended', () => {
                         number: 1,
                         documentDate: 20230101,
                         dueDate: 20230115,
-                        status: 'VALIDATED',
+                        status: 'Valid',
                         clientName: 'Test Client',
                         partnerName: 'Test Partner',
                         currencyCode: 'RON',
@@ -59,12 +59,12 @@ describe('Keez API Invoices Extended', () => {
 
             nock(baseDomain)
                 .get(`/api/v1.0/public-api/${clientEid}/invoices`)
-                .query({ status: 'VALIDATED' })
+                .query({ filter: 'status:Valid' })
                 .reply(200, mockInvoices);
 
-            const result = await keezApi.getAllInvoices({ status: 'VALIDATED' });
+            const result = await keezApi.getAllInvoices({ status: 'Valid' });
             expect(result.data).toHaveLength(1);
-            expect(result.data[0].status).toBe('VALIDATED');
+            expect(result.data[0].status).toBe('Valid');
         });
 
         it('should fetch invoices with pagination', async () => {

@@ -190,7 +190,11 @@ import {
     AuthResponse,
     // Filter types
     InvoiceFilterParams,
+    InvoiceStatus,
+    InvoiceOrderProperty,
     ItemFilterParams,
+    ItemOrderProperty,
+    OrderBy,
     PaginationParams,
     SendInvoiceEmailParams,
     // Error classes
@@ -206,11 +210,14 @@ import {
 |----------|------|-------------|
 | `offset` | `number?` | Pagination offset |
 | `count` | `number?` | Number of records to return |
-| `status` | `string?` | Filter by invoice status |
-| `fromDate` | `number?` | Filter by start date |
-| `toDate` | `number?` | Filter by end date |
-| `series` | `string?` | Filter by invoice series |
-| `partnerName` | `string?` | Filter by partner name |
+| `status` | `InvoiceStatus?` | Filter by invoice status: `'Valid'`, `'Draft'` or `'Cancelled'` |
+| `fromDate` | `number?` | Earliest document date, inclusive (`yyyyMMdd`) |
+| `toDate` | `number?` | Latest document date, inclusive (`yyyyMMdd`) |
+| `series` | `string?` | Filter by invoice series (exact match) |
+| `partnerName` | `string?` | Filter by partner name (contains) |
+| `order` | `OrderBy<InvoiceOrderProperty>[]?` | Sort order, e.g. `[{ property: 'documentDate', direction: 'DESC' }]`. Direction defaults to `ASC` |
+
+Text filter values cannot contain ` AND ` (upper case, surrounded by spaces): Keez uses it to separate conditions and documents no way to escape it. Such a call throws a `KeezError`. The same applies to `ItemFilterParams`.
 
 ### ItemFilterParams
 
@@ -218,9 +225,10 @@ import {
 |----------|------|-------------|
 | `offset` | `number?` | Pagination offset |
 | `count` | `number?` | Number of records to return |
-| `itemName` | `string?` | Filter by item name |
-| `itemCode` | `string?` | Filter by item code |
+| `itemName` | `string?` | Filter by item name (contains) |
+| `itemCode` | `string?` | Filter by item code (exact match) |
 | `isActive` | `boolean?` | Filter by active status |
+| `order` | `OrderBy<ItemOrderProperty>[]?` | Sort order, using Keez property names, e.g. `[{ property: 'name' }]` |
 
 ### SendInvoiceEmailParams
 
@@ -414,7 +422,7 @@ console.log(`Total invoices: ${invoices.recordsCount}`);
 
 // Get invoices with filters
 const filteredInvoices = await keezApi.getAllInvoices({
-    status: 'VALIDATED',
+    status: 'Valid',
     fromDate: 20250101,
     toDate: 20251231,
     offset: 0,
@@ -476,7 +484,7 @@ await keezApi.patchItem(itemId, { unitPrice: 175 });
 
 ```ts
 // Invoices
-const invoices = await keezApi.invoices.getAll({ status: 'VALIDATED' });
+const invoices = await keezApi.invoices.getAll({ status: 'Valid' });
 const invoice = await keezApi.invoices.getById('invoice-external-id');
 await keezApi.invoices.validate('invoice-external-id');
 await keezApi.invoices.submitEfactura('invoice-external-id');

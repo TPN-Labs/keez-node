@@ -10,13 +10,20 @@ export { KeezConstructor } from './config/constructorParam';
 export { KeezLogger, noopLogger } from './helpers/keezLogger';
 
 // Common DTOs
-export { PaginationParams } from './dto/common';
+export { PaginationParams, OrderBy } from './dto/common';
 
 // Invoice DTOs
 export { InvoiceRequest, InvoiceDetail, Partner } from './dto/createInvoiceRequest';
 export { InvoiceResponse, Item } from './dto/invoiceResponse';
 export { AllInvoicesResponse, ShortInvoiceResponse } from './dto/allInvoicesResponse';
-export { InvoiceFilterParams, SendInvoiceEmailParams, InvoiceRequestV2, InvoiceLineItem } from './dto/invoices';
+export {
+    InvoiceFilterParams,
+    InvoiceStatus,
+    InvoiceOrderProperty,
+    SendInvoiceEmailParams,
+    InvoiceRequestV2,
+    InvoiceLineItem,
+} from './dto/invoices';
 
 // Item DTOs
 export {
@@ -25,6 +32,7 @@ export {
     PatchItemRequest,
     ItemResponse,
     ItemFilterParams,
+    ItemOrderProperty,
     AllItemsResponse,
 } from './dto/items';
 
