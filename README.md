@@ -132,6 +132,15 @@ await keezApi.items.create(item);
 | `updateItem(id, item)` | `items.update(id, item)` | `string, UpdateItemRequest` | `Promise<void>` | Update an existing item |
 | `patchItem(id, item)` | `items.patch(id, item)` | `string, PatchItemRequest` | `Promise<void>` | Partially update an item (reads it first, because Keez requires its current unit) |
 
+### Nomenclature Methods
+
+| Flat method | Sub-client method | Parameters | Returns | Description |
+|-------------|-------------------|------------|---------|-------------|
+| `getMeasureUnits()` | `nomenclature.measureUnits()` | - | `Promise<MeasureUnitResponse[]>` | Get the measure units Keez currently has |
+| `getPaymentTypes()` | `nomenclature.paymentTypes()` | - | `Promise<PaymentTypeResponse[]>` | Get the payment types Keez currently has |
+
+Both return the `id`, the Romanian and English names, and the UN/ECE code of each entry. The `MeasureUnit` and `PaymentType` enums below are fixed copies of the IDs. Item categories have no endpoint: they are fixed by Keez and exported as `ItemCategory`.
+
 ### PaymentType Enum
 
 IDs follow the [Keez payment type nomenclature](https://app.keez.ro/help/api/data_payment_type.html).
@@ -224,6 +233,8 @@ import {
     ShortInvoiceResponse,
     ItemResponse,
     AllItemsResponse,
+    MeasureUnitResponse,
+    PaymentTypeResponse,
     AuthResponse,
     // Filter types
     InvoiceFilterParams,
@@ -776,6 +787,10 @@ const newItemId = await keezApi.items.create({
     measureUnitId: MeasureUnit.PIECE,
 });
 await keezApi.items.patch(newItemId, { code: 'WDG-001' });
+
+// Nomenclatures
+const measureUnits = await keezApi.nomenclature.measureUnits();
+const paymentTypes = await keezApi.nomenclature.paymentTypes();
 ```
 
 ### Invoice lifecycle operations
