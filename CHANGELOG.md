@@ -43,6 +43,7 @@ rename that section to the new version when releasing. For versions before 1.3.0
 - Retries honour `Retry-After` and use a random delay with an upper limit ([#181](https://github.com/TPN-Labs/keez-node/pull/181)).
 - Amounts of v1 invoices are rounded to 2 decimals, like those of v2 invoices, and an amount that is not a number is
   rejected ([#187](https://github.com/TPN-Labs/keez-node/pull/187)).
+- `package.json` states the supported Node.js versions: 18 or newer ([#183](https://github.com/TPN-Labs/keez-node/pull/183)).
 - The package no longer contains source maps; they pointed to source files that are not published.
 
 ### Fixed

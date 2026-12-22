@@ -86,7 +86,7 @@ if (missing.length) throw new Error('Not exported by index.mjs: ' + missing.join
         writeFileSync(join(project, name), content);
     }
 
-    run('npm', 'install', '--no-audit', '--no-fund', resolve(tarball), `@types/node@${nodeTypes}`);
+    run('npm', 'install', '--no-audit', '--no-fund', '--engine-strict', resolve(tarball), `@types/node@${nodeTypes}`);
     run(process.execPath, 'require.cjs');
     run(process.execPath, 'import.mjs');
     run(process.execPath, join(root, 'node_modules/typescript/bin/tsc'), '-p', '.');
