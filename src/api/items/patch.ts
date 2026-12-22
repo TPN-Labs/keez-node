@@ -5,7 +5,7 @@ import { KeezApiError, KeezError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
-import { encodePathId } from '@/helpers/encodePathId';
+import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
 import { apiGetItemById } from './getById';
 import { toItemBody } from './itemMapper';
 
@@ -23,7 +23,7 @@ interface PatchItemParams {
 export async function apiPatchItem(params: PatchItemParams): Promise<void> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items/${encodePathId(params.itemId)}`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/items/${encodePathId(params.itemId)}`;
 
     const changes = toItemBody(params.item);
     // Untyped callers can still pass measureUnitId, but Keez ignores it in a patch.

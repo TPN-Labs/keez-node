@@ -10,6 +10,7 @@ import { getCurrentDateNumber } from '@/helpers/currentDate';
 import { toPartnerBody } from '@/api/invoices/partnerMapper';
 import { buildV1CurrencyFields } from '@/helpers/invoiceCurrency';
 import { safeStringify } from '@/helpers/safeStringify';
+import { encodeClientEid } from '@/helpers/encodePathId';
 
 interface CreateInvoiceParams {
     readonly baseDomain: string;
@@ -71,7 +72,7 @@ function buildV1Body(inv: InvoiceRequest) {
 export async function apiCreateInvoice(params: CreateInvoiceParams): Promise<string> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    const url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/invoices`;
+    const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/invoices`;
 
     const body = isV2Invoice(params.invoice) ? buildV2Body(params.invoice) : buildV1Body(params.invoice);
 

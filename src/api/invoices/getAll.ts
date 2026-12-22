@@ -6,6 +6,7 @@ import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
 import { buildListQuery } from '@/helpers/buildListQuery';
+import { encodeClientEid } from '@/helpers/encodePathId';
 
 interface GetAllInvoicesParams {
     readonly baseDomain: string;
@@ -20,7 +21,7 @@ interface GetAllInvoicesParams {
 export async function apiGetAllInvoices(params: GetAllInvoicesParams): Promise<AllInvoicesResponse> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    let url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/invoices`;
+    let url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/invoices`;
 
     const { filterParams } = params;
     if (filterParams) {

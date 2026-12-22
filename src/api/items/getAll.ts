@@ -5,6 +5,7 @@ import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
 import { buildListQuery } from '@/helpers/buildListQuery';
+import { encodeClientEid } from '@/helpers/encodePathId';
 import { toItemResponse } from './itemMapper';
 
 interface GetAllItemsParams {
@@ -20,7 +21,7 @@ interface GetAllItemsParams {
 export async function apiGetAllItems(params: GetAllItemsParams): Promise<AllItemsResponse> {
     const log = params.logger ?? noopLogger;
     const client = params.httpClient ?? axios;
-    let url = `${params.baseDomain}/api/v1.0/public-api/${params.appClientId}/items`;
+    let url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/items`;
 
     const { filterParams } = params;
     if (filterParams) {

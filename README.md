@@ -494,7 +494,7 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 
 | Class | Description |
 |-------|-------------|
-| `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and` |
+| `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and`, or an ID that is empty or not a string |
 | `KeezAuthError` | Authentication errors (extends `KeezError`) |
 | `KeezApiError` | API request errors (extends `KeezError`) |
 

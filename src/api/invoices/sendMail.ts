@@ -4,6 +4,7 @@ import { SendInvoiceEmailParams } from '@/dto/invoices';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { safeStringify } from '@/helpers/safeStringify';
+import { requireId } from '@/helpers/requireId';
 
 interface SendInvoiceParams {
     readonly appId: string;
@@ -35,7 +36,7 @@ export async function apiSendInvoice(params: SendInvoiceParams): Promise<string>
     }
 
     const body = {
-        invoiceExternalId: params.invoiceId,
+        invoiceExternalId: requireId(params.invoiceId),
         info: [
             {
                 deliveryMethod: 'Email',
