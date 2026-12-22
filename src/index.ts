@@ -22,7 +22,7 @@ export {
     NaturalPartner,
     PartnerReference,
 } from './dto/createInvoiceRequest';
-export { InvoiceResponse, Item } from './dto/invoiceResponse';
+export { InvoiceResponse, InvoiceStorno, Item } from './dto/invoiceResponse';
 export { AllInvoicesResponse, ShortInvoiceResponse } from './dto/allInvoicesResponse';
 export {
     InvoiceFilterParams,

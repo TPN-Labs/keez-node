@@ -1,0 +1,56 @@
+{
+    "first": 0,
+    "last": 2,
+    "recordsCount": 3,
+    "data": [
+        {
+            "clientName": "TEST CLIENT SRL",
+            "currencyCode": "RON",
+            "documentDate": 20260101,
+            "dueDate": 20260111,
+            "externalId": "00000000000000000000000000000001",
+            "grossAmount": 1210,
+            "netAmount": 1000,
+            "number": 1,
+            "partnerName": "TEST PARTNER SRL",
+            "referenceCurrencyCode": "RON",
+            "remainingAmount": 0,
+            "series": "TST",
+            "status": "Valid",
+            "vatAmount": 210
+        },
+        {
+            "clientName": "TEST CLIENT SRL",
+            "currencyCode": "EUR",
+            "documentDate": 20260102,
+            "dueDate": 20260112,
+            "externalId": "00000000000000000000000000000002",
+            "grossAmount": 1000,
+            "netAmount": 1000,
+            "number": 2,
+            "partnerName": "TEST PARTNER SRL",
+            "referenceCurrencyCode": "EUR",
+            "remainingAmount": 0,
+            "series": "TST",
+            "status": "Valid",
+            "vatAmount": 0
+        },
+        {
+            "clientName": "TEST CLIENT SRL",
+            "currencyCode": "RON",
+            "documentDate": 20260103,
+            "dueDate": 20260113,
+            "externalId": "00000000000000000000000000000003",
+            "grossAmount": -6050,
+            "isStorno": true,
+            "netAmount": -5000,
+            "number": 3,
+            "partnerName": "TEST PARTNER SRL",
+            "referenceCurrencyCode": "EUR",
+            "remainingAmount": 0,
+            "series": "TST",
+            "status": "Valid",
+            "vatAmount": -1050
+        }
+    ]
+}

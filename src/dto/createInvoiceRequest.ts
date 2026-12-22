@@ -3,13 +3,14 @@ import { PaymentType } from '@/config/paymentType';
 interface PartnerDetails {
     /** Identifier of a partner that already exists in Keez, which rejects an unknown one. See `PartnerReference`. */
     externalId?: string;
-    addressDetails: string;
+    /** Keez requires it for natural persons. */
+    addressDetails?: string;
     /** For Bucharest, Keez only accepts a sector, e.g. 'Sector 1'. */
     cityName: string;
     countryCode: string;
     countryName: string;
-    /** ISO 3166-2 code, e.g. 'RO-B'. */
-    countyCode: string;
+    /** ISO 3166-2 code, e.g. 'RO-B'. Keez requires it for partners in Romania. */
+    countyCode?: string;
     countyName: string;
     partnerName: string;
 }
