@@ -280,6 +280,12 @@ import {
 | `vatOnCollection` | `boolean` | No | VAT on collection |
 | `exchangeRate` | `number` | No | Exchange rate |
 | `notes` | `string` | No | Invoice notes |
+| `discountType` | `'Percent' \| 'Value'` | No | Global discount type; set only when the discount applies to the whole invoice |
+| `discountPercent` | `number` | No | Global discount percentage (required by Keez when `discountType` is `'Percent'`) |
+| `discountValueOnNet` | `boolean` | No | Global discount applied on net |
+
+Invoice-level totals (net, VAT, gross, excise and discount values) are computed from `items`, rounded to 2 decimals.
+For a global discount, Keez requires every line to carry the same discount settings as the invoice, along with its own discount values.
 
 ### InvoiceLineItem
 

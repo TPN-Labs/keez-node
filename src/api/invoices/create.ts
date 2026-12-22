@@ -1,6 +1,7 @@
 import axios, { AxiosInstance } from 'axios';
 import { InvoiceRequest } from '@/dto/createInvoiceRequest';
 import { InvoiceRequestV2 } from '@/dto/invoices';
+import { buildV2Body } from '@/api/invoices/buildV2Body';
 import { KeezApiError } from '@/errors/KeezError';
 import {
     HTTP_REQUEST_TIMEOUT_MS,
@@ -92,53 +93,6 @@ function buildV1Body(inv: InvoiceRequest) {
                 exciseAmountCurrency: exciseAmount,
             },
         ],
-    };
-}
-
-function buildV2Body(inv: InvoiceRequestV2) {
-    const invoiceDetails = inv.items.map(item => ({
-        itemExternalId: item.itemExternalId,
-        measureUnitId: item.measureUnitId,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        unitPriceCurrency: item.unitPriceCurrency ?? item.unitPrice,
-        vatPercent: item.vatPercent,
-        originalNetAmount: item.originalNetAmount,
-        originalVatAmount: item.originalVatAmount,
-        netAmount: item.netAmount,
-        vatAmount: item.vatAmount,
-        grossAmount: item.grossAmount,
-        exciseAmount: item.exciseAmount ?? 0,
-        discountType: item.discountType,
-        discountPercent: item.discountPercent,
-        discountValueOnNet: item.discountValueOnNet,
-        discountNetValue: item.discountNetValue,
-        discountGrossValue: item.discountGrossValue,
-        discountVatValue: item.discountVatValue,
-        description: item.description,
-    }));
-
-    return {
-        series: inv.series,
-        documentDate: inv.documentDate,
-        dueDate: inv.dueDate,
-        currencyCode: inv.currencyCode,
-        paymentTypeId: inv.paymentType,
-        vatOnCollection: inv.vatOnCollection ?? false,
-        exchangeRate: inv.exchangeRate,
-        notes: inv.notes,
-        partner: {
-            isLegalPerson: inv.partner.isLegalPerson,
-            partnerName: inv.partner.partnerName,
-            identificationNumber: inv.partner.identificationNumber,
-            countryCode: inv.partner.countryCode,
-            countryName: inv.partner.countryName,
-            countyCode: inv.partner.countyCode,
-            countyName: inv.partner.countyName,
-            cityName: inv.partner.cityName,
-            addressDetails: inv.partner.addressDetails,
-        },
-        invoiceDetails,
     };
 }
 
