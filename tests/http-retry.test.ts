@@ -58,8 +58,23 @@ describe('createHttpClient retry policy', () => {
         jest.useRealTimers();
     });
 
-    it('retries GET on 500 and succeeds', async () => {
-        const transport = fakeTransport([500, 200]);
+    it.each(['get', 'put', 'delete', 'post', 'patch'])(
+        'does not retry %s on 500, which Keez uses for validation errors',
+        async method => {
+            const transport = fakeTransport([500, 200]);
+            const client = createHttpClient({ logger: noopLogger, retryNonIdempotentRequests: true });
+
+            const result = await settle(
+                client.request({ method, url: 'https://api.test/x', adapter: transport.adapter })
+            );
+
+            expect(result.status).toBe('rejected');
+            expect(transport.attempts()).toBe(1);
+        }
+    );
+
+    it.each([502, 503, 504])('retries GET on %i and succeeds', async status => {
+        const transport = fakeTransport([status, 200]);
         const client = createHttpClient({ logger: noopLogger });
 
         const result = await settle(client.get('https://api.test/x', { adapter: transport.adapter }));
@@ -68,8 +83,8 @@ describe('createHttpClient retry policy', () => {
         expect(transport.attempts()).toBe(2);
     });
 
-    it('does not retry POST on 500', async () => {
-        const transport = fakeTransport([500, 200]);
+    it('does not retry POST on 503', async () => {
+        const transport = fakeTransport([503, 200]);
         const client = createHttpClient({ logger: noopLogger });
 
         const result = await settle(client.post('https://api.test/x', {}, { adapter: transport.adapter }));
@@ -98,8 +113,8 @@ describe('createHttpClient retry policy', () => {
         expect(transport.attempts()).toBe(1);
     });
 
-    it('does not retry PATCH on 500', async () => {
-        const transport = fakeTransport([500, 200]);
+    it('does not retry PATCH on 503', async () => {
+        const transport = fakeTransport([503, 200]);
         const client = createHttpClient({ logger: noopLogger });
 
         const result = await settle(client.patch('https://api.test/x', {}, { adapter: transport.adapter }));
@@ -129,7 +144,7 @@ describe('createHttpClient retry policy', () => {
     });
 
     it('gives up after the default number of retries', async () => {
-        const transport = fakeTransport([500]);
+        const transport = fakeTransport([503]);
         const client = createHttpClient({ logger: noopLogger });
 
         const result = await settle(client.get('https://api.test/x', { adapter: transport.adapter }));
@@ -139,7 +154,7 @@ describe('createHttpClient retry policy', () => {
     });
 
     it('respects the maxRetries option', async () => {
-        const transport = fakeTransport([500]);
+        const transport = fakeTransport([503]);
         const client = createHttpClient({ logger: noopLogger, maxRetries: 1 });
 
         const result = await settle(client.get('https://api.test/x', { adapter: transport.adapter }));
@@ -158,8 +173,8 @@ describe('createHttpClient retry policy', () => {
         expect(transport.attempts()).toBe(1);
     });
 
-    it('retries POST on 500 when retryNonIdempotentRequests is enabled', async () => {
-        const transport = fakeTransport([500, 200]);
+    it('retries POST on 503 when retryNonIdempotentRequests is enabled', async () => {
+        const transport = fakeTransport([503, 200]);
         const client = createHttpClient({ logger: noopLogger, retryNonIdempotentRequests: true });
 
         const result = await settle(client.post('https://api.test/x', {}, { adapter: transport.adapter }));
@@ -171,7 +186,7 @@ describe('createHttpClient retry policy', () => {
     it('logs retry attempts against the configured maxRetries', async () => {
         const warn = jest.fn();
         const logger: KeezLogger = { ...noopLogger, warn };
-        const transport = fakeTransport([500]);
+        const transport = fakeTransport([503]);
         const client = createHttpClient({ logger, maxRetries: 1 });
 
         await settle(client.get('https://api.test/x', { adapter: transport.adapter }));

@@ -30,8 +30,8 @@ npm install keez-invoicing
 | `secret` | `string` | Yes | - | API secret |
 | `live` | `boolean` | Yes | - | `true` for production (`app.keez.ro`), `false` for staging (`staging.keez.ro`) |
 | `logger` | `KeezLogger` | No | no-op | Custom logger implementing the `KeezLogger` interface |
-| `maxRetries` | `number` | No | `3` | Maximum retries for transient failures (429, 5xx). Set to `0` to disable |
-| `retryNonIdempotentRequests` | `boolean` | No | `false` | Also retry POST/PATCH on 5xx and network errors. Off by default to avoid duplicating requests the server may already have processed (POST/PATCH are always retried on 429) |
+| `maxRetries` | `number` | No | `3` | Maximum retries for transient failures (429, 502, 503, 504, network errors). Set to `0` to disable |
+| `retryNonIdempotentRequests` | `boolean` | No | `false` | Also retry POST/PATCH on 502/503/504 and network errors. Off by default to avoid duplicating requests the server may already have processed (POST/PATCH are always retried on 429) |
 
 ### Initialization
 
@@ -71,7 +71,7 @@ const keezApi = new KeezApi({
 
 ### Retry Behavior
 
-Transient failures (HTTP 429, 500, 502, 503, 504, and network errors) are retried automatically with exponential backoff. The default is 3 retries. You can configure or disable this:
+Transient failures (HTTP 429, 502, 503, 504, and network errors) are retried automatically with exponential backoff. The default is 3 retries. You can configure or disable this:
 
 ```ts
 const keezApi = new KeezApi({
@@ -83,9 +83,9 @@ const keezApi = new KeezApi({
 });
 ```
 
-Only idempotent requests (GET, PUT, DELETE) are retried on 5xx responses and network errors. Non-idempotent requests (POST, PATCH — e.g. creating an invoice) are retried only on HTTP 429, because a rate-limited request was never processed, while after a 5xx or a network error the server may already have applied the request and a retry could duplicate it. Set `retryNonIdempotentRequests: true` to restore retries for POST/PATCH on 5xx and network errors as well.
+Only idempotent requests (GET, PUT, DELETE) are retried on 502/503/504 responses and network errors. Non-idempotent requests (POST, PATCH — e.g. creating an invoice) are retried only on HTTP 429, because a rate-limited request was never processed, while after a 502/503/504 or a network error the server may already have applied the request and a retry could duplicate it. Set `retryNonIdempotentRequests: true` to restore retries for POST/PATCH on 502/503/504 and network errors as well.
 
-Keez may answer HTTP 500 for validation errors, such as an item name already in use. For PUT requests (`updateItem`, `createItemWithId`, `updateInvoice`) such an error is therefore reported only after all retries, about 7 seconds with the defaults.
+HTTP 500 is never retried, for any method and regardless of `retryNonIdempotentRequests`: Keez uses it to report validation errors, such as an item name already in use, so the error is thrown after a single request.
 
 ## API Reference
 
