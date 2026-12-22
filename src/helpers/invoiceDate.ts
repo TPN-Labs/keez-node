@@ -3,6 +3,8 @@ import { KeezValidationError } from '@/errors/KeezError';
 import { toRomanianDateNumber } from '@/helpers/currentDate';
 import { safeStringify } from '@/helpers/safeStringify';
 
+const YYYYMMDD_LENGTH = 8;
+
 /**
  * A calendar day: a yyyyMMdd number, a 'YYYY-MM-DD' string or a `Date`. A `Date` is a moment in time, so it stands
  * for the day it falls on in Romania, whatever the time zone of the host.
@@ -12,10 +14,14 @@ export type InvoiceDate = number | string | Date;
 /** Converts a date to the yyyyMMdd number Keez expects, and rejects anything that is not a real day. */
 export function toDateNumber(value: InvoiceDate, field: string): number {
     if (value instanceof Date && !Number.isNaN(value.getTime())) {
-        return toRomanianDateNumber(value);
+        const day = toRomanianDateNumber(value);
+        // Years outside 1000-9999 do not fit yyyyMMdd
+        if (String(day).length === YYYYMMDD_LENGTH) {
+            return day;
+        }
     }
     if (typeof value === 'number' || typeof value === 'string') {
-        const match = /^(\d{4})(-?)(\d{2})\2(\d{2})$/.exec(String(value));
+        const match = /^([1-9]\d{3})(-?)(\d{2})\2(\d{2})$/.exec(String(value));
         if (match) {
             const [, year, , month, day] = match;
             // A day that does not exist, such as February 30, is either invalid or moved to the next month

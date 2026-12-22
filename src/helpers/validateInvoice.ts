@@ -47,8 +47,12 @@ function checkPartner(problems: string[], partner: Partner | PartnerReference | 
         return;
     }
     // A partner that already exists in Keez needs no other details
-    const isNewNaturalPerson = isBlank(partner.externalId) && partner.isLegalPerson === false;
-    if (isNewNaturalPerson && isBlank(partner.addressDetails) && isBlank(partner.identificationNumber)) {
+    if (!isBlank(partner.externalId)) {
+        return;
+    }
+    if (isBlank(partner.isLegalPerson)) {
+        problems.push('partner needs isLegalPerson, or the externalId of a partner that already exists in Keez');
+    } else if (!partner.isLegalPerson && isBlank(partner.addressDetails) && isBlank(partner.identificationNumber)) {
         problems.push('partner needs addressDetails or identificationNumber (CNP) when it is a natural person');
     }
 }
@@ -117,7 +121,12 @@ function checkV2(problems: string[], invoice: InvoiceRequestV2): void {
 
 function checkV1(problems: string[], invoice: InvoiceRequest): void {
     const documentDate = invoice.documentDate ?? getCurrentDateNumber();
-    checkDates(problems, documentDate, invoice.dueDate ?? documentDate);
+    if (invoice.dueDate == null) {
+        // The default due date is never before the document date
+        collect(problems, () => toDateNumber(documentDate, 'documentDate'));
+    } else {
+        checkDates(problems, documentDate, invoice.dueDate);
+    }
     checkPartner(problems, invoice.partner);
     if (isBlank(invoice.itemId)) {
         problems.push('itemId is required');

@@ -194,12 +194,22 @@ describe('input validation', () => {
             ['a date with a digit missing', withFields({ documentDate: 2025011 }), 'documentDate must be'],
             ['a day that does not exist', withFields({ documentDate: 20250230 }), 'documentDate must be'],
             ['an invalid Date object', withFields({ documentDate: new Date('x') }), 'documentDate must be'],
+            ['a year below 1000', withFields({ documentDate: '0001-01-01' }), 'documentDate must be'],
+            ['a Date below year 1000', withFields({ documentDate: new Date('0001-01-02') }), 'documentDate must be'],
+            ['a Date above year 9999', withFields({ dueDate: new Date(Date.UTC(12026, 0)) }), 'dueDate must be'],
             ['a date in another format', withFields({ documentDate: '10.01.2026' }), 'documentDate must be'],
             ['a missing series', withFields({ series: undefined }), 'series is required'],
             ['a series with spaces', withFields({ series: 'INV 1' }), 'series cannot contain spaces'],
             ['a missing currency', withFields({ currencyCode: '' }), 'currencyCode is required'],
             ['a missing payment type', withFields({ paymentType: undefined }), 'paymentType is required'],
             ['a missing partner', withFields({ partner: undefined }), 'partner is required'],
+            ['an empty partner', withFields({ partner: {} }), 'partner needs isLegalPerson'],
+            ['a blank partner reference', withFields({ partner: { externalId: ' ' } }), 'partner needs isLegalPerson'],
+            [
+                'a partner that is neither a company nor a natural person',
+                withFields({ partner: { ...naturalPerson, isLegalPerson: undefined } }),
+                'partner needs isLegalPerson',
+            ],
             [
                 'a natural person without address and CNP',
                 withFields({ partner: naturalPerson }),
@@ -282,6 +292,33 @@ describe('input validation', () => {
             expect(error.message).toBe(`Invalid invoice: ${error.problems.join('; ')}`);
         });
 
+        it('should list every currency problem, and explain the setups once', async () => {
+            const items = [
+                { ...line, unitPriceCurrency: 20, grossAmountCurrency: 'x' },
+                { ...line, exciseAmount: 5, exciseAmountCurrency: 'y' },
+            ];
+            const error = await rejection(() =>
+                send(withFields({ currencyCode: 'EUR', exchangeRate: 5, netAmountCurrency: 'z', items }))
+            );
+
+            expect(error.problems.map(problem => problem.split(' when ')[0])).toEqual([
+                'items[0].originalNetAmountCurrency is required',
+                'items[0].originalVatAmountCurrency is required',
+                'items[0].netAmountCurrency is required',
+                'items[0].vatAmountCurrency is required',
+                'items[0].grossAmountCurrency must be a valid number',
+                'items[1].unitPriceCurrency is required',
+                'items[1].originalNetAmountCurrency is required',
+                'items[1].originalVatAmountCurrency is required',
+                'items[1].netAmountCurrency is required',
+                'items[1].vatAmountCurrency is required',
+                'items[1].grossAmountCurrency is required',
+                'items[1].exciseAmountCurrency must be a valid number',
+                'netAmountCurrency must be a valid number',
+            ]);
+            expect(error.message.split('Plain amounts')).toHaveLength(2);
+        });
+
         it.each<[string, InvoiceRequestV2]>([
             ['equal dates', withFields({ dueDate: 20260110 })],
             ['a natural person with an address', withFields({ partner: { ...naturalPerson, addressDetails: 'A 1' } })],
@@ -335,6 +372,16 @@ describe('input validation', () => {
         ])('should reject %s', async (_case, fields, message) => {
             const error = await rejection(() => create(fields));
             expect(error.message).toContain(message);
+        });
+
+        it('should not blame a missing due date for a malformed document date', async () => {
+            const error = await rejection(() => create({ documentDate: 2025011 }));
+            expect(error.problems).toEqual([expect.stringContaining('documentDate must be')]);
+        });
+
+        it('should list every missing currency amount', async () => {
+            const error = await rejection(() => create({ currencyCode: 'EUR', exchangeRate: 5 }));
+            expect(error.problems).toHaveLength(6);
         });
 
         it('should accept an itemId next to an items field that is not set', async () => {

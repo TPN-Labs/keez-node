@@ -526,6 +526,7 @@ Invalid input throws a `KeezValidationError` without making any HTTP request, ex
 - **`createInvoice` and `updateInvoice`:** the invoice breaks one of the [rules Keez documents](https://app.keez.ro/help/api/invoice_create.html):
   - `series`, `currencyCode`, `paymentType`, `partner` or the item ID of a line is missing, or there are no lines
   - `series` contains spaces
+  - `partner` has neither `isLegalPerson` nor the `externalId` of an existing partner
   - a date is not a real day, or `dueDate` is before `documentDate`
   - a new natural person has neither `addressDetails` nor `identificationNumber`
   - `discountPercent` is above 100, missing for a `'Percent'` discount, or set for a `'Value'` discount
@@ -543,7 +544,8 @@ try {
 }
 ```
 
-Missing line amounts are not checked. Keez decides whether to accept them.
+Currency amounts are only checked once the exchange rate is valid. Other missing line amounts are not checked: Keez decides
+whether to accept them.
 
 For a failed HTTP request, `originalError` is a plain object without the request headers and body, also available as the standard `cause`:
 
