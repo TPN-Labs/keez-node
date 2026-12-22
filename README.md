@@ -19,6 +19,8 @@ Please consult [Keez API documentation](https://app.keez.ro/help/api/content.htm
 npm install keez-invoicing
 ```
 
+Requires Node.js 18 or newer.
+
 ## Configuration
 
 ### Constructor Options
@@ -1005,6 +1007,14 @@ try {
 ## Contributing
 
 Contributions, issues and feature requests are welcome!
+
+Running the tests requires Node.js 24.9 or newer, which is more than the package itself needs. With [nvm](https://github.com/nvm-sh/nvm), `nvm install` picks the version from `.nvmrc`:
+
+```bash
+nvm install
+npm ci
+npm test
+```
 
 ## License
 
