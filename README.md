@@ -141,7 +141,7 @@ await keezApi.items.create(item);
 
 ### MeasureUnit Enum
 
-IDs follow the [Keez measure unit nomenclature](https://app.keez.ro/help/api/data_measure_unit.html) (there is no ID 21).
+IDs follow the [Keez measure unit nomenclature](https://app.keez.ro/help/api/data_measure_unit.html) (there is no ID 21). IDs 28-31 are returned by the Keez staging API but are not listed on that page.
 
 | Value | Name | Description |
 |-------|------|-------------|
@@ -171,12 +171,16 @@ IDs follow the [Keez measure unit nomenclature](https://app.keez.ro/help/api/dat
 | `25` | `SHEET` | Sheet (Coala) |
 | `26` | `DRUM` | Drum (Tambur) |
 | `27` | `SET` | Set (Set) |
+| `28` | `WORD` | Word (Cuvant) |
+| `29` | `GRAM` | Gram (Gram) |
+| `30` | `THOUSAND_PIECES` | Thousand pieces (1000 Bucati) |
+| `31` | `LINEAR_METER` | Linear meter (Metru liniar) |
 
 > **Breaking change after 1.4.1:** up to and including 1.4.1, every `MeasureUnit` value except `PIECE` had the wrong ID, so Keez stored a different unit than the one requested (e.g. `HOUR` was stored as kilowatt hour). The API did not reject these requests.
 >
 > - Review items and invoices created with any unit other than `PIECE`.
 > - Replace stored or hardcoded numeric IDs that came from the old enum.
-> - `GRAM`, `PACK` and `SERVICE` were removed because Keez has no equivalent unit.
+> - `PACK` and `SERVICE` were removed because Keez has no equivalent unit.
 
 ## TypeScript Types
 

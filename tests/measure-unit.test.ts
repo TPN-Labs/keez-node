@@ -2,7 +2,8 @@ import { describe, expect, it } from '@jest/globals';
 import { MeasureUnit } from '@/config/measureUnit';
 
 /**
- * IDs from the public Keez nomenclature. The API accepts any valid ID, so a wrong
+ * IDs from the Keez nomenclature, as returned by `GET /items/measure-unit` on staging
+ * (28-31 are missing from the public docs table). The API accepts any valid ID, so a wrong
  * value here is never rejected: it silently puts the wrong unit on fiscal documents.
  * @see https://app.keez.ro/help/api/data_measure_unit.html
  */
@@ -33,6 +34,10 @@ const KEEZ_MEASURE_UNITS = {
     SHEET: 25, // Coala
     DRUM: 26, // Tambur
     SET: 27, // Set
+    WORD: 28, // Cuvant
+    GRAM: 29, // Gram
+    THOUSAND_PIECES: 30, // 1000 Bucati
+    LINEAR_METER: 31, // Metru liniar
 };
 
 describe('MeasureUnit', () => {
