@@ -62,6 +62,7 @@ function buildV1Body(inv: InvoiceRequest) {
         partner: {
             isLegalPerson: inv.partner.isLegalPerson,
             partnerName: inv.partner.partnerName,
+            identificationNumber: inv.partner.identificationNumber,
             countryCode: inv.partner.countryCode,
             countryName: inv.partner.countryName,
             countyCode: inv.partner.countyCode,
