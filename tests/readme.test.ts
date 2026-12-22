@@ -18,29 +18,32 @@ const snippets: Snippet[] = [...readme.matchAll(/^```(?:ts|typescript)\n([\s\S]*
     return { fileName: path.join(root, `readme-line-${line}.ts`), line, code: match[1] };
 });
 
-/** What a snippet may use without declaring it, because the README introduces it elsewhere. */
+/** Example values that a snippet may use without declaring them. Everything else has to be imported. */
 const context = `
 import * as keez from 'keez-invoicing';
-import * as nodeFs from 'fs';
 declare global {
     const keezApi: keez.KeezApi;
     const invoice: keez.InvoiceRequestV2;
     const partner: keez.Partner;
     const item: keez.CreateItemRequest;
-    const fs: typeof nodeFs;
-    const PaymentType: typeof keez.PaymentType;
-    type PaymentType = keez.PaymentType;
-    const MeasureUnit: typeof keez.MeasureUnit;
-    type MeasureUnit = keez.MeasureUnit;
-    const ItemCategory: typeof keez.ItemCategory;
-    type ItemCategory = keez.ItemCategory;
-    const KeezApi: typeof keez.KeezApi;
-    type KeezApi = keez.KeezApi;
-    const KeezValidationError: typeof keez.KeezValidationError;
-    type KeezValidationError = keez.KeezValidationError;
-    type Partner = keez.Partner;
 }
 `;
+
+/**
+ * The types ES module users get. They re-export the build output, which can be missing or outdated
+ * here, so they are pointed at the source it is built from.
+ */
+const esmTypes = readFileSync(path.join(root, 'index.d.mts'), 'utf8').replace(/\.\/dist\/types\/src\//g, './src/');
+
+function exportedNames(source: string): string[] {
+    return ts
+        .createSourceFile('exports.ts', source, ts.ScriptTarget.Latest)
+        .statements.filter(ts.isExportDeclaration)
+        .flatMap(({ exportClause }) =>
+            exportClause && ts.isNamedExports(exportClause) ? exportClause.elements.map(({ name }) => name.text) : []
+        )
+        .sort();
+}
 
 /** Type-checks the snippets as separate modules and returns the errors by README line. */
 function typeCheck(sources: readonly Snippet[]): string[] {
@@ -53,13 +56,14 @@ function typeCheck(sources: readonly Snippet[]): string[] {
         module: ts.ModuleKind.Preserve,
         moduleResolution: ts.ModuleResolutionKind.Bundler,
         types: ['node'],
-        paths: { ...options.paths, 'keez-invoicing': ['./src/index.ts'] },
+        paths: { ...options.paths, 'keez-invoicing': ['./readme-esm-types.ts'] },
     };
 
     const contextFile = path.join(root, 'readme-context.ts');
     // `export {}` makes a snippet without imports a module, so that names do not clash between snippets.
     const files = new Map(sources.map(({ fileName, code }) => [fileName, `${code}\nexport {};\n`]));
     files.set(contextFile, context);
+    files.set(path.join(root, 'readme-esm-types.ts'), esmTypes);
 
     const host = ts.createCompilerHost(compilerOptions);
     const { fileExists, readFile, getSourceFile } = host;
@@ -112,6 +116,14 @@ describe('README', () => {
 
         expect(errors).toEqual([expect.stringMatching(/^README\.md:11: Type '"VALIDATED"' is not assignable/)]);
     }, 60_000);
+
+    // The snippets are checked against the ES module types, so this covers `require` users too.
+    it('has the same exports in the ES module types as in the source', () => {
+        const names = exportedNames(readFileSync(path.join(root, 'src/index.ts'), 'utf8'));
+
+        expect(names).toContain('KeezApi');
+        expect(exportedNames(esmTypes)).toEqual(names);
+    });
 
     // `countyCode` is a plain string, so the type check cannot find a wrong format.
     it('writes county codes as ISO 3166-2 codes', () => {
