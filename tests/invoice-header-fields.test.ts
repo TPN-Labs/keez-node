@@ -3,7 +3,6 @@ import { apiCreateInvoice } from '../src/api/invoices/create';
 import { apiUpdateInvoice } from '../src/api/invoices/update';
 import { InvoiceLineItem, InvoiceRequestV2 } from '../src/dto/invoices';
 import { PaymentType } from '../src/config/paymentType';
-import { noopLogger } from '../src/helpers/keezLogger';
 
 const STAGING_DOMAIN = 'https://staging.keez.ro';
 const INVOICES_PATH = '/api/v1.0/public-api/test-client-eid/invoices';
@@ -116,53 +115,14 @@ describe.each([
     test('should leave out the fields that are not set', async () => {
         const body = await send(invoice({ storno: null }));
 
-        for (const field of ['externalId', 'number', 'storno', 'supplierLocation']) {
+        for (const field of ['number', 'storno', 'supplierLocation']) {
             expect(body).not.toHaveProperty(field);
         }
     });
-});
 
-describe('externalId of a v2 invoice', () => {
-    test('should be sent on create', async () => {
-        expect(await sendCreate(invoice({ externalId: 'order-42' }))).toMatchObject({ externalId: 'order-42' });
+    test('should not send an externalId, which Keez ignores', async () => {
+        const request = { ...invoice(), externalId: 'order-42' };
+
+        expect(await send(request)).not.toHaveProperty('externalId');
     });
-
-    test.each([
-        ['another ID', 'generated', 1],
-        ['the same ID', 'order-42', 0],
-    ])(
-        'should return the ID from Keez and warn only when it is not the chosen one (%s)',
-        async (_name, returnedId, warnings) => {
-            nock(STAGING_DOMAIN).post(INVOICES_PATH).reply(201, { externalId: returnedId });
-            const logger = { ...noopLogger, warn: jest.fn() };
-
-            const result = await apiCreateInvoice({ ...params, invoice: invoice({ externalId: 'order-42' }), logger });
-
-            expect(result).toBe(returnedId);
-            expect(logger.warn).toHaveBeenCalledTimes(warnings);
-        }
-    );
-
-    test('should not be sent on update, where the invoice is chosen by the ID in the URL', async () => {
-        expect(await sendUpdate(invoice({ externalId: 'order-42' }))).not.toHaveProperty('externalId');
-    });
-
-    test.each(['', '  '])('should be rejected before any request when it is blank (%j)', async externalId => {
-        const scope = nock(STAGING_DOMAIN).post(INVOICES_PATH).reply(201, { externalId: 'generated' });
-
-        await expect(apiCreateInvoice({ ...params, invoice: invoice({ externalId }) })).rejects.toThrow('externalId');
-        expect(scope.isDone()).toBe(false);
-    });
-
-    test.each(['ORD/42', 'ORD\\42', '.', '..', 42 as unknown as string])(
-        'should be rejected on create when no other method could use it (%j)',
-        async externalId => {
-            const scope = nock(STAGING_DOMAIN).post(INVOICES_PATH).reply(201, { externalId });
-
-            await expect(apiCreateInvoice({ ...params, invoice: invoice({ externalId }) })).rejects.toThrow(
-                'externalId'
-            );
-            expect(scope.isDone()).toBe(false);
-        }
-    );
 });

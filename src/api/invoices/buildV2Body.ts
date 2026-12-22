@@ -62,7 +62,7 @@ function sharedDiscountValueOnNet(items: InvoiceLineItem[]): boolean | undefined
     return values.size === 1 ? [...values][0] : undefined;
 }
 
-/** Request body shared by invoice create and update. `externalId` is not in it, because only create takes one. */
+/** Request body shared by invoice create and update. Keez ignores an `externalId`, so none is sent. */
 export function buildV2Body(inv: InvoiceRequestV2) {
     const currencyFields = buildV2CurrencyFields(inv);
     const invoiceDetails = inv.items.map((item, index) => ({

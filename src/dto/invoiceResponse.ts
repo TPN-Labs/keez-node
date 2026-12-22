@@ -87,10 +87,13 @@ export interface InvoiceResponse {
     discountNetValueCurrency?: number;
     discountGrossValueCurrency?: number;
     discountVatValueCurrency?: number;
+    /** Missing when it was not set. */
+    supplierLocation?: boolean;
+    /** Only on invoices with a global discount. */
+    discountType?: 'Percent' | 'Value';
+    /** Only on invoices with a global percentage discount. */
+    discountPercent?: number;
     // In the Keez docs, but not seen in staging responses, not even for storno invoices.
     externalId?: string;
     storno?: InvoiceStorno | null;
-    supplierLocation?: boolean;
-    discountType?: 'Percent' | 'Value';
-    discountPercent?: number;
 }
