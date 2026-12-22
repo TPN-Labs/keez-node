@@ -43,6 +43,9 @@ export function createHttpClient(options: CreateHttpClientOptions): AxiosInstanc
     const instance = axios.create({
         timeout: options.timeout ?? HTTP_REQUEST_TIMEOUT_MS,
     });
+    // No count is ever >= NaN, so an unusable value, such as Number(undefined), would retry forever
+    const requestedRetries = Number(options.maxRetries ?? MAX_RETRIES);
+    const maxRetries = Number.isNaN(requestedRetries) ? MAX_RETRIES : requestedRetries;
 
     // Response interceptor: retry on transient failures
     instance.interceptors.response.use(undefined, async (error: AxiosError) => {
@@ -62,7 +65,6 @@ export function createHttpClient(options: CreateHttpClientOptions): AxiosInstanc
             IDEMPOTENT_METHODS.includes(method) ||
             status === RATE_LIMIT_STATUS;
 
-        const maxRetries = options.maxRetries ?? MAX_RETRIES;
         if (!isRetryableMethod || (!isNetworkError && !isRetryableStatus) || config.retryCount >= maxRetries) {
             throw error;
         }

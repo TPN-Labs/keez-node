@@ -163,6 +163,17 @@ describe('createHttpClient retry policy', () => {
         expect(transport.attempts()).toBe(2);
     });
 
+    it('uses the default number of retries when maxRetries is NaN', async () => {
+        // The 400 ends the test if the retries do not stop
+        const transport = fakeTransport([...Array<Outcome>(10).fill(503), 400]);
+        const client = createHttpClient({ logger: noopLogger, maxRetries: NaN });
+
+        const result = await settle(client.get('https://api.test/x', { adapter: transport.adapter }));
+
+        expect(result.status).toBe('rejected');
+        expect(transport.attempts()).toBe(4);
+    });
+
     it('does not retry non-retryable statuses', async () => {
         const transport = fakeTransport([400]);
         const client = createHttpClient({ logger: noopLogger });
