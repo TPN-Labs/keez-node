@@ -1,7 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { CreateItemRequest } from '@/dto/items';
 import { KeezApiError, KeezError } from '@/errors/KeezError';
-import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid, encodePathId } from '@/helpers/encodePathId';
@@ -14,6 +13,7 @@ interface CreateItemParams {
     readonly bearerToken: string;
     readonly item: CreateItemRequest;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -72,7 +72,7 @@ function requestConfig(params: CreateItemParams) {
             Authorization: `Bearer ${params.bearerToken}`,
             'Content-Type': 'application/json',
         },
-        timeout: HTTP_REQUEST_TIMEOUT_MS,
+        signal: params.signal,
     };
 }
 

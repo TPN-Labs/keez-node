@@ -31,6 +31,9 @@ npm install keez-invoicing
 | `live` | `boolean` | Yes | - | `true` for production (`app.keez.ro`), `false` for staging (`staging.keez.ro`) |
 | `logger` | `KeezLogger` | No | no-op | Custom logger implementing the `KeezLogger` interface |
 | `maxRetries` | `number` | No | `3` | Maximum retries for transient failures (429, 502, 503, 504, network errors). Set to `0` to disable |
+| `retryBaseDelayMs` | `number` | No | `1000` | Longest possible delay before the first retry, in milliseconds. Doubles on every retry |
+| `retryMaxDelayMs` | `number` | No | `30000` | Upper limit of any delay before a retry, including one asked for by `Retry-After`, in milliseconds |
+| `timeoutMs` | `number` | No | `30000` | Timeout of a single request attempt, in milliseconds. Set to `0` for no timeout. PDF downloads always get at least `60000` |
 | `retryNonIdempotentRequests` | `boolean` | No | `false` | Also retry POST/PATCH on 502/503/504 and network errors. Off by default to avoid duplicating requests the server may already have processed (POST/PATCH are always retried on 429) |
 
 ### Initialization
@@ -80,8 +83,12 @@ const keezApi = new KeezApi({
     secret: 'KEEZ_SECRET',
     live: true,
     maxRetries: 5, // or 0 to disable retries
+    retryBaseDelayMs: 500,
+    retryMaxDelayMs: 10_000,
 });
 ```
+
+The delay before a retry is random, between 0 and `retryBaseDelayMs` doubled on every retry (up to 1, 2 and 4 seconds by default), so that requests that failed together do not retry together. If a 429 or 503 response has a `Retry-After` header, the random delay is added to the time it asks for. No delay is longer than `retryMaxDelayMs`: if `Retry-After` asks for more, the delay is random, between half of that limit and the limit. The reason for each retry is logged as a warning.
 
 Only idempotent requests (GET, PUT, DELETE) are retried on 502/503/504 responses and network errors. Non-idempotent requests (POST, PATCH — e.g. creating an invoice) are retried only on HTTP 429, because a rate-limited request was never processed, while after a 502/503/504 or a network error the server may already have applied the request and a retry could duplicate it. Set `retryNonIdempotentRequests: true` to restore retries for POST/PATCH on 502/503/504 and network errors as well.
 
@@ -90,6 +97,21 @@ The authentication request is a POST, but it is safe to repeat, so it is retried
 HTTP 500 is never retried, for any method and regardless of `retryNonIdempotentRequests`: Keez uses it to report validation errors, such as an item name already in use, so the error is thrown after a single request.
 
 If Keez answers with HTTP 401, for example because the token was revoked before it expired, the SDK requests a new token and repeats the call once, for any method and regardless of `maxRetries`. A second 401 is thrown as a `KeezApiError`. If the new token cannot be obtained, a `KeezAuthError` is thrown.
+
+### Canceling a Call
+
+Every method takes an options object as its last argument. Pass an `AbortSignal` in it to cancel the call, including any wait before a retry:
+
+```ts
+const controller = new AbortController();
+const invoices = keezApi.getAllInvoices(undefined, { signal: controller.signal });
+controller.abort();
+
+// Or limit the total time of a call, retries included
+await keezApi.getInvoiceByExternalId('INVOICE_ID', { signal: AbortSignal.timeout(10_000) });
+```
+
+A canceled call throws a `KeezApiError` whose `originalError.code` is `'ERR_CANCELED'`. Canceling does not undo a request that was already sent: Keez may still apply it.
 
 ## API Reference
 
@@ -215,6 +237,7 @@ import {
     ItemCategory,
     // Config
     KeezConstructor,
+    KeezRequestOptions,
     KeezLogger,
     noopLogger,
     // Request types
@@ -299,6 +322,14 @@ Both contain every field Keez returns, including fields the types do not declare
 - To pass a fetched invoice to `updateInvoice`, copy `paymentTypeId` to `paymentType`, `comments` to `notes` and each `itemDescription` to `description`.
 
 > **Type changes after 1.4.1:** fields that Keez can leave out are now optional: `referenceCurrencyCode`, `exciseAmount` and the discount fields; `countyCode` and `addressDetails` on `Partner`, also in requests, where Keez only requires them for some partners; `itemDescription`, `unVatCategory` and `unVatExemptionReason` on the lines. They could already be `undefined` before.
+
+### AllInvoicesResponse
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `first` / `last` | `number` | Position of the first and last returned invoice, starting at 0 |
+| `recordsCount` | `number` | Total matching invoices, whatever `offset` and `count` are |
+| `data` | `ShortInvoiceResponse[]` | The invoices |
 
 ### AllItemsResponse
 
@@ -721,6 +752,7 @@ for await (const invoice of keezApi.invoices.iterate({
 - Every page is a separate request, and Keez does not document how it sorts records with equal values. End `order` with properties that together are unique, such as `series` and `number`, so that no record moves to another page.
 - Pages are read by position, so records created or deleted in the meantime can make it skip or repeat some. Collect the records first if you delete them or change what you filter or sort by.
 - If `setLive` switches the environment after `iterate` was called, the next page throws a `KeezError`.
+- An `AbortSignal` in the options cancels the page request in progress, or else the next one. Rows of a page already received are still returned.
 
 ### Getting invoice by ID
 

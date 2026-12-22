@@ -2,7 +2,6 @@ import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { AllInvoicesResponse } from '@/dto/allInvoicesResponse';
 import { KeezApiError } from '@/errors/KeezError';
 import { InvoiceFilterParams } from '@/dto/invoices';
-import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getErrorMessage, toUnexpectedResponseError } from '@/helpers/errorMessage';
 import { buildListQuery } from '@/helpers/buildListQuery';
@@ -15,6 +14,7 @@ interface GetAllInvoicesParams {
     readonly bearerToken: string;
     readonly filterParams?: InvoiceFilterParams;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -40,7 +40,7 @@ export async function apiGetAllInvoices(params: GetAllInvoicesParams): Promise<A
             headers: {
                 Authorization: `Bearer ${params.bearerToken}`,
             },
-            timeout: HTTP_REQUEST_TIMEOUT_MS,
+            signal: params.signal,
         });
     } catch (error) {
         if (axios.isAxiosError(error)) {

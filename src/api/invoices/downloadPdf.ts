@@ -19,6 +19,7 @@ interface DownloadPdfParams {
     readonly bearerToken: string;
     readonly invoiceId: string;
     readonly httpClient?: AxiosInstance;
+    readonly signal?: AbortSignal;
     readonly logger?: KeezLogger;
 }
 
@@ -35,7 +36,8 @@ export async function apiDownloadInvoicePdf(params: DownloadPdfParams): Promise<
                 Authorization: `Bearer ${params.bearerToken}`,
             },
             responseType: 'arraybuffer',
-            timeout: DOWNLOAD_REQUEST_TIMEOUT_MS,
+            timeout: getDownloadTimeout(params.httpClient),
+            signal: params.signal,
         });
     } catch (error) {
         if (axios.isAxiosError(error)) {
@@ -54,4 +56,10 @@ export async function apiDownloadInvoicePdf(params: DownloadPdfParams): Promise<
         throw toUnexpectedResponseError('Failed to download invoice PDF', 'a body that is not a PDF', response, log);
     }
     return { fileName: parseFileName(response.headers['content-disposition']), contentType, data };
+}
+
+/** A PDF takes longer than other requests, so a shorter timeout of the client does not apply to it. 0 is no timeout. */
+function getDownloadTimeout(httpClient?: AxiosInstance): number {
+    const clientTimeout = httpClient?.defaults?.timeout;
+    return clientTimeout === 0 ? 0 : Math.max(clientTimeout ?? 0, DOWNLOAD_REQUEST_TIMEOUT_MS);
 }

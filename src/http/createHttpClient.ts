@@ -1,9 +1,11 @@
 import axios, { AxiosInstance, AxiosError, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
-import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
+import { HTTP_REQUEST_TIMEOUT_MS, RETRY_BASE_DELAY_MS, RETRY_MAX_DELAY_MS } from '@/config/constants';
+import { waitUnlessAborted } from '@/helpers/abortable';
 import { KeezLogger } from '@/helpers/keezLogger';
+import { toDelayMs } from '@/helpers/toDelayMs';
+import { getRetryDelay } from '@/http/retryDelay';
 
 const MAX_RETRIES = 3;
-const INITIAL_RETRY_DELAY_MS = 1000;
 // 500 is deliberately absent: Keez reports business validation failures with it,
 // so the same request would only be rejected again.
 const RETRYABLE_STATUS_CODES = [429, 502, 503, 504];
@@ -31,6 +33,8 @@ export interface CreateHttpClientOptions {
     timeout?: number;
     logger: KeezLogger;
     maxRetries?: number;
+    retryBaseDelayMs?: number;
+    retryMaxDelayMs?: number;
     /**
      * Also retry POST/PATCH on 502/503/504 and network errors. Off by default:
      * such a request may have been applied by the server even though the
@@ -41,16 +45,19 @@ export interface CreateHttpClientOptions {
 
 export function createHttpClient(options: CreateHttpClientOptions): AxiosInstance {
     const instance = axios.create({
-        timeout: options.timeout ?? HTTP_REQUEST_TIMEOUT_MS,
+        timeout: toDelayMs(options.timeout, HTTP_REQUEST_TIMEOUT_MS),
     });
     // No count is ever >= NaN, so an unusable value, such as Number(undefined), would retry forever
     const requestedRetries = Number(options.maxRetries ?? MAX_RETRIES);
     const maxRetries = Number.isNaN(requestedRetries) ? MAX_RETRIES : requestedRetries;
+    const baseDelayMs = toDelayMs(options.retryBaseDelayMs, RETRY_BASE_DELAY_MS);
+    const maxDelayMs = toDelayMs(options.retryMaxDelayMs, RETRY_MAX_DELAY_MS);
 
     // Response interceptor: retry on transient failures
     instance.interceptors.response.use(undefined, async (error: AxiosError) => {
         const config = error.config as RetryableConfig | undefined;
-        if (!config) throw error;
+        // A canceled request has no response either, but it is not a network error
+        if (!config || config.signal?.aborted) throw error;
 
         config.retryCount = config.retryCount ?? 0;
 
@@ -70,13 +77,22 @@ export function createHttpClient(options: CreateHttpClientOptions): AxiosInstanc
         }
 
         config.retryCount += 1;
-        const delay = INITIAL_RETRY_DELAY_MS * Math.pow(2, config.retryCount - 1);
+        const delay = getRetryDelay({
+            attempt: config.retryCount,
+            baseDelayMs,
+            maxDelayMs,
+            response: error.response,
+        });
+        const reason = isNetworkError ? error.code || error.message : `HTTP ${status}`;
+
+        const request = `${config.method?.toUpperCase()} ${config.url}`;
 
         options.logger.warn(
-            `Retrying request ${config.method?.toUpperCase()} ${config.url} (attempt ${config.retryCount}/${maxRetries}) after ${delay}ms`
+            `Retrying request ${request} (attempt ${config.retryCount}/${maxRetries}) after ${delay}ms: ${reason}`
         );
 
-        await new Promise(resolve => setTimeout(resolve, delay));
+        await waitUnlessAborted(delay, config.signal as AbortSignal | undefined);
+        // Axios rejects this without sending it if the signal was aborted during the wait
         return instance.request(config);
     });
 

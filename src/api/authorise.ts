@@ -1,12 +1,7 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { AuthResponse } from '@/dto/authResponse';
 import { KeezAuthError } from '@/errors/KeezError';
-import {
-    HTTP_REQUEST_TIMEOUT_MS,
-    MILLISECONDS_IN_SECOND,
-    TOKEN_EXPIRY_BUFFER_MS,
-    TOKEN_EXPIRY_BUFFER_RATIO,
-} from '@/config/constants';
+import { MILLISECONDS_IN_SECOND, TOKEN_EXPIRY_BUFFER_MS, TOKEN_EXPIRY_BUFFER_RATIO } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getErrorMessage } from '@/helpers/errorMessage';
 import { RetryableRequestConfig } from '@/http/createHttpClient';
@@ -34,7 +29,6 @@ export async function apiGenerateToken(params: GenerateTokenParams): Promise<Aut
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
         },
-        timeout: HTTP_REQUEST_TIMEOUT_MS,
         // Asking for a token twice has no side effects, unlike the other POST requests
         retryAlways: true,
     };
