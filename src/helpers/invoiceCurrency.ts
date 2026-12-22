@@ -30,12 +30,18 @@ type LineSource = Pick<
     | (typeof REQUIRED_AMOUNTS)[number]
 >;
 
-type CurrencyHeader = Pick<InvoiceRequestV2, 'currencyCode' | 'referenceCurrencyCode' | 'exchangeRate'>;
+type CurrencyHeader = Pick<InvoiceRequestV2, 'currencyCode' | 'referenceCurrencyCode' | 'exchangeRate'> & HeaderAmounts;
+
+/** Every field of a line that only means something next to a `referenceCurrencyCode`. */
+const LINE_CURRENCY_FIELDS = [
+    'unitPriceCurrency',
+    ...HEADER_AMOUNTS,
+    ...DISCOUNT_AMOUNTS.map(field => `${field}Currency` as const),
+] as const;
 
 const CURRENCY_SETUPS =
-    ' Plain amounts (netAmount, ...) must be in RON and *Currency amounts in the foreign currency. ' +
-    'If all amounts are in one foreign currency, set referenceCurrencyCode to the same code as ' +
-    'currencyCode and exchangeRate to 1';
+    ' Plain amounts (netAmount, ...) are in currencyCode and *Currency amounts in referenceCurrencyCode. ' +
+    'If all amounts are in one currency, leave out referenceCurrencyCode, exchangeRate and the *Currency amounts';
 
 function throwProblems(problems: string[]): void {
     if (problems.length) {
@@ -98,9 +104,11 @@ function counterpart(
 }
 
 /**
- * Whether the invoice carries a second set of amounts, in the foreign currency, next to the main one.
- * Keez documents three foreign setups: EUR with RON equivalents, RON computed from EUR
- * (`referenceCurrencyCode: 'EUR'`), and EUR only (both codes EUR, rate 1), which has a single set.
+ * Whether the invoice carries a second set of amounts, the `*Currency` ones, next to the plain one.
+ * The plain amounts are in `currencyCode` and the `*Currency` amounts in `referenceCurrencyCode`, as Keez staging
+ * stores and prints them. That gives a RON invoice priced in EUR (`referenceCurrencyCode: 'EUR'`), a EUR invoice
+ * with RON amounts (`referenceCurrencyCode: 'RON'`), and a EUR invoice with EUR amounts only, which has a single set
+ * and no reference currency, or its own currency as one.
  */
 function hasCurrencyAmounts(invoice: CurrencyHeader, lines: LineSource[]): boolean {
     const { currencyCode, referenceCurrencyCode } = invoice;
@@ -108,17 +116,20 @@ function hasCurrencyAmounts(invoice: CurrencyHeader, lines: LineSource[]): boole
         rejectUnnamedCurrency(invoice, lines);
         return false;
     }
+    // A reference currency that is the invoice currency adds no second currency
+    if (!referenceCurrencyCode || referenceCurrencyCode.toUpperCase() === currencyCode?.toUpperCase()) {
+        rejectSecondSetWithoutCurrency(invoice, lines);
+        return false;
+    }
 
-    // Thrown before the amounts are checked, because the rate decides which amounts are needed
+    // Thrown before the amounts are checked, because they are only needed with a usable rate
     const problems: string[] = [];
     const exchangeRate = required(invoice.exchangeRate, 'exchangeRate', problems);
     if (exchangeRate <= 0) {
         problems.push('exchangeRate must be greater than 0');
     }
     throwProblems(problems);
-
-    const isSingleCurrency = currencyCode?.toUpperCase() === referenceCurrencyCode?.toUpperCase();
-    return !(isSingleCurrency && exchangeRate === 1);
+    return true;
 }
 
 /** A rate next to currency amounts means a foreign price, which would be lost without the name of its currency. */
@@ -133,6 +144,40 @@ function rejectUnnamedCurrency(invoice: CurrencyHeader, lines: LineSource[]): vo
                 "*Currency amounts. Set it to the currency of those amounts, e.g. 'EUR'",
         ]);
     }
+}
+
+function isSet(value: unknown): boolean {
+    return value != null && String(value).trim() !== '';
+}
+
+/**
+ * Keez bills the plain amounts in `currencyCode`, whatever else is sent. Without a reference currency it also sets
+ * the rate to 1 and drops the `*Currency` amounts, as observed on staging: 482 RON sent next to 100 EUR became an
+ * invoice of 482 EUR. So an invoice with one currency cannot carry a rate or a second set of amounts.
+ * A rate of 1 says the same as none. Any other rate that is set is rejected, also 0, which is what a failed rate
+ * lookup returns. Amounts of 0 are ignored: they say nothing.
+ */
+function rejectSecondSetWithoutCurrency(invoice: CurrencyHeader, lines: LineSource[]): void {
+    const code = invoice.currencyCode;
+    const hasAmount = (value: unknown) => isSet(value) && Number(value) !== 0;
+    const hasRate = isSet(invoice.exchangeRate) && Number(invoice.exchangeRate) !== 1;
+    const hasAmounts =
+        HEADER_AMOUNTS.some(field => hasAmount(invoice[field])) ||
+        DISCOUNT_AMOUNTS.some(field => hasAmount(invoice[`${field}Currency`])) ||
+        lines.some(line => LINE_CURRENCY_FIELDS.some(field => hasAmount(line[field])));
+    if (!hasRate && !hasAmounts) {
+        return;
+    }
+    const problem = invoice.referenceCurrencyCode
+        ? `referenceCurrencyCode must differ from currencyCode when an invoice in ${code} has an exchangeRate ` +
+          `other than 1 or *Currency amounts: Keez bills the plain amounts (netAmount, ...) in ${code}. `
+        : `referenceCurrencyCode is required when an invoice in ${code} has an exchangeRate or *Currency amounts: ` +
+          `without it Keez drops them and bills the plain amounts (netAmount, ...) in ${code}. `;
+    throwProblems([
+        `${problem}For amounts in ${code} only, leave out exchangeRate and the *Currency amounts. For two sets of ` +
+            'amounts, set referenceCurrencyCode to the other currency: the plain amounts are in currencyCode and ' +
+            'the *Currency amounts in referenceCurrencyCode',
+    ]);
 }
 
 function buildLine(line: LineSource, path: string, problems: string[]) {

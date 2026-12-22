@@ -34,7 +34,7 @@ export interface Item {
     unitPrice: number;
     vatAmount: number;
     vatPercent: number;
-    // Amounts in the foreign currency, when Keez returns them. `updateInvoice` needs them on foreign currency invoices.
+    // Amounts in `referenceCurrencyCode`, when the invoice has two currencies. `updateInvoice` needs them on such invoices.
     unitPriceCurrency?: number;
     originalNetAmountCurrency?: number;
     originalVatAmountCurrency?: number;
@@ -77,7 +77,7 @@ export interface InvoiceResponse {
     remainingAmount: number;
     /** Returned by Keez, but not in its docs. */
     exciseAmountLocal?: number;
-    // Amounts in the foreign currency. Keez leaves them out on RON-only and on EUR-only invoices.
+    // Amounts in `referenceCurrencyCode`. Keez leaves them out on invoices with a single currency.
     originalNetAmountCurrency?: number;
     originalVatAmountCurrency?: number;
     netAmountCurrency?: number;

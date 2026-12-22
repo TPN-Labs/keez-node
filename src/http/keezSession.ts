@@ -18,17 +18,17 @@ interface KeezSessionOptions {
 /** The environment in use, and the token for it. */
 export class KeezSession implements TokenSource {
     private isLive: boolean;
-    private authResponse: AuthResponse | null = null;
     /** Incremented on every mode change, so that a token refresh can tell it is outdated. */
     private modeVersion = 0;
-    private refreshPromise: Promise<string> | null = null;
+    // These hold the API secret or a token. As `#private` fields they never show up when a client is logged or
+    // inspected, not even with `util.inspect(client, { showHidden: true })`, which lists non-enumerable properties.
+    readonly #options: KeezSessionOptions;
+    #authResponse: AuthResponse | null = null;
+    #refreshPromise: Promise<string> | null = null;
 
-    constructor(private readonly options: KeezSessionOptions) {
+    constructor(options: KeezSessionOptions) {
+        this.#options = options;
         this.isLive = options.isLive;
-        // They hold the API secret or a token, so keep them out of the output when a client is logged
-        for (const property of ['options', 'authResponse', 'refreshPromise']) {
-            Object.defineProperty(this, property, { enumerable: false });
-        }
     }
 
     getBaseDomain(): string {
@@ -39,8 +39,8 @@ export class KeezSession implements TokenSource {
         if (this.isLive !== mode) {
             this.isLive = mode;
             this.modeVersion += 1;
-            this.authResponse = null;
-            this.refreshPromise = null;
+            this.#authResponse = null;
+            this.#refreshPromise = null;
         }
     }
 
@@ -57,25 +57,25 @@ export class KeezSession implements TokenSource {
 
     discardToken(token: string): void {
         // Another call may have replaced the rejected token already
-        if (this.authResponse?.access_token === token) {
-            this.authResponse = null;
+        if (this.#authResponse?.access_token === token) {
+            this.#authResponse = null;
         }
     }
 
     async ensureValidToken(): Promise<string> {
-        const { access_token, expires_at } = this.authResponse ?? {};
+        const { access_token, expires_at } = this.#authResponse ?? {};
         // An expiry that is not a finite number counts as expired, otherwise the token would never be refreshed
         if (access_token && Number.isFinite(expires_at) && Number(expires_at) > Date.now()) {
             return access_token;
         }
-        this.options.logger.info('Token is invalid or expired, refreshing');
+        this.#options.logger.info('Token is invalid or expired, refreshing');
         // If a refresh is already in progress, wait for it instead of firing another
-        this.refreshPromise ??= this.refreshToken();
-        return this.refreshPromise;
+        this.#refreshPromise ??= this.refreshToken();
+        return this.#refreshPromise;
     }
 
     private async refreshToken(): Promise<string> {
-        const { appId, apiSecret, httpClient, logger } = this.options;
+        const { appId, apiSecret, httpClient, logger } = this.#options;
         const startedAt = this.modeVersion;
         try {
             const authResponse = await apiGenerateToken({
@@ -87,12 +87,12 @@ export class KeezSession implements TokenSource {
             });
             // After a mode change the token is only for the calls that were already waiting for it
             if (startedAt === this.modeVersion) {
-                this.authResponse = authResponse;
+                this.#authResponse = authResponse;
             }
             return authResponse.access_token;
         } finally {
             // After a mode change, refreshPromise may already belong to a newer refresh
-            if (startedAt === this.modeVersion) this.refreshPromise = null;
+            if (startedAt === this.modeVersion) this.#refreshPromise = null;
         }
     }
 }

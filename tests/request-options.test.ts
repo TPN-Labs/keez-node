@@ -21,8 +21,8 @@ const mockToken = () => nock(STAGING).post(TOKEN_PATH).reply(200, TOKEN_BODY);
 /** Records the timeout of every request, keyed by its path. */
 function recordTimeouts(api: KeezApi) {
     const timeouts: Record<string, number | undefined> = {};
-    const { httpClient: client } = (api as unknown as { session: { options: { httpClient: AxiosInstance } } }).session
-        .options;
+    const { httpClient: client } = (api as unknown as { transport: { options: { httpClient: AxiosInstance } } })
+        .transport.options;
     client.interceptors.request.use(config => {
         timeouts[config.url!.split('/').pop()!] = config.timeout;
         return config;

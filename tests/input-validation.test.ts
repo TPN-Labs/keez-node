@@ -263,7 +263,16 @@ describe('input validation', () => {
                 withFields({ discountType: 'Percent', discountPercent: 50, items: [discounted] }),
                 'items[0] must have the same discountType and discountPercent as the invoice',
             ],
-            ['a foreign currency without a rate', withFields({ currencyCode: 'EUR' }), 'exchangeRate is required'],
+            [
+                'a reference currency without a rate',
+                withFields({ referenceCurrencyCode: 'EUR' }),
+                'exchangeRate is required',
+            ],
+            [
+                'a foreign currency with a rate that Keez would drop',
+                withFields({ currencyCode: 'EUR', exchangeRate: 5 }),
+                'referenceCurrencyCode is required when an invoice in EUR has an exchangeRate',
+            ],
         ])('should reject %s', async (_case, request, message) => {
             const error = await rejection(() => send(request));
 
@@ -278,7 +287,9 @@ describe('input validation', () => {
 
         it('should list every problem', async () => {
             const error = await rejection(() =>
-                send(withLine({ itemExternalId: '' }, { series: 'A B', dueDate: 20260101, currencyCode: 'EUR' }))
+                send(
+                    withLine({ itemExternalId: '' }, { series: 'A B', dueDate: 20260101, referenceCurrencyCode: 'EUR' })
+                )
             );
 
             expect(error.problems).toEqual([
@@ -296,7 +307,7 @@ describe('input validation', () => {
                 { ...line, exciseAmount: 5, exciseAmountCurrency: 'y' },
             ];
             const error = await rejection(() =>
-                send(withFields({ currencyCode: 'EUR', exchangeRate: 5, netAmountCurrency: 'z', items }))
+                send(withFields({ referenceCurrencyCode: 'EUR', exchangeRate: 5, netAmountCurrency: 'z', items }))
             );
 
             expect(error.problems.map(problem => problem.split(' when ')[0])).toEqual([
@@ -376,7 +387,12 @@ describe('input validation', () => {
                 { partner: naturalPerson },
                 'partner.addressDetails is required',
             ],
-            ['a foreign currency without a rate', { currencyCode: 'EUR' }, 'exchangeRate is required'],
+            ['a reference currency without a rate', { referenceCurrencyCode: 'EUR' }, 'exchangeRate is required'],
+            [
+                'a foreign currency with a rate that Keez would drop',
+                { currencyCode: 'EUR', exchangeRate: 5 },
+                'referenceCurrencyCode is required when an invoice in EUR has an exchangeRate',
+            ],
         ])('should reject %s', async (_case, fields, message) => {
             const error = await rejection(() => create(fields));
             expect(error.message).toContain(message);
@@ -388,7 +404,7 @@ describe('input validation', () => {
         });
 
         it('should list every missing currency amount', async () => {
-            const error = await rejection(() => create({ currencyCode: 'EUR', exchangeRate: 5 }));
+            const error = await rejection(() => create({ referenceCurrencyCode: 'EUR', exchangeRate: 5 }));
             expect(error.problems).toHaveLength(6);
         });
 

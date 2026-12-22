@@ -10,8 +10,8 @@ export interface ShortInvoiceResponse {
     readonly currencyCode: string;
     readonly referenceCurrencyCode?: string;
     /**
-     * This and the other amounts are in RON, except on invoices with a single foreign currency. The list has no
-     * `*Currency` amounts, although the Keez docs name them; read the single invoice for those.
+     * This and the other amounts are in `currencyCode`. The list has no `*Currency` amounts, although the Keez docs
+     * name them; read the single invoice for those.
      */
     readonly netAmount: number;
     readonly vatAmount: number;

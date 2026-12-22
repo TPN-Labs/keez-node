@@ -24,7 +24,10 @@ describe('Client internals', () => {
         const whileRefreshing = inspect(api, { depth: null });
         await request;
 
-        for (const output of [whileRefreshing, ...[api, api.invoices].map(value => inspect(value, { depth: null }))]) {
+        // `showHidden` lists non-enumerable properties too, so hiding them that way would not be enough
+        const hidden = [api, api.invoices].map(value => inspect(value, { depth: null, showHidden: true }));
+        const shown = [api, api.invoices].map(value => inspect(value, { depth: null }));
+        for (const output of [whileRefreshing, ...shown, ...hidden]) {
             expect(output).toContain('KeezApi');
             expect(output).not.toContain(SECRET);
             expect(output).not.toContain(TOKEN);

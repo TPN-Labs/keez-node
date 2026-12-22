@@ -25,6 +25,7 @@ declare global {
     const keezApi: keez.KeezApi;
     const invoice: keez.InvoiceRequestV2;
     const partner: keez.Partner;
+    const foreignPartner: keez.Partner;
     const item: keez.CreateItemRequest;
 }
 `;

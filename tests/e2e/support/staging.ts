@@ -73,6 +73,29 @@ export async function cleanUp(steps: ReadonlyArray<() => Promise<void>>): Promis
     }
 }
 
+/**
+ * Creates a record from a body as it is, and returns its ID. For bodies the library refuses to send, to notice when
+ * Keez stops doing what the library guards against.
+ */
+export async function createRawRecord(resource: Resource, body: unknown): Promise<string> {
+    const token = await session.getToken();
+    const url = `${session.getBaseDomain()}/api/v1.0/public-api/${KEEZ_STAGING_CLIENT_EID}/${resource}`;
+    try {
+        const response = await httpClient.post<{ externalId?: string }>(url, body, {
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        });
+        if (!response.data?.externalId) {
+            throw new Error('no external ID in the response');
+        }
+        return response.data.externalId;
+    } catch (error) {
+        // The axios error is left out on purpose: it holds the token
+        const reason = axios.isAxiosError(error) ? (error.response?.status ?? error.code) : (error as Error).message;
+        // eslint-disable-next-line preserve-caught-error
+        throw new Error(`Creating the raw record failed: ${reason}`);
+    }
+}
+
 async function fetchRaw(path: string): Promise<unknown> {
     const token = await session.getToken();
     const url = `${session.getBaseDomain()}/api/v1.0/public-api/${KEEZ_STAGING_CLIENT_EID}/${path}`;

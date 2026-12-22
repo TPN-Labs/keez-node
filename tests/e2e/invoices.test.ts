@@ -1,11 +1,22 @@
 import { ItemCategory } from '@/config/itemCategory';
 import { MeasureUnit } from '@/config/measureUnit';
-import { InvoiceRequestV2 } from '@/dto/invoices';
+import { InvoiceLineItem, InvoiceRequestV2 } from '@/dto/invoices';
 import { KeezApiError } from '@/errors/KeezError';
 import { getCurrentDateNumber } from '@/helpers/currentDate';
 import { expectRecordedShape } from './support/contract';
 import { readDocsExample, toInvoiceRequest } from './support/docsExample';
-import { cleanUp, expectOnlyRecord, fetchRawList, fetchRawRecord, keezApi, runId } from './support/staging';
+import { buildInvoiceBody } from '@/api/invoices/buildInvoiceBody';
+import { PaymentType } from '@/config/paymentType';
+import { NaturalPartner } from '@/dto/createInvoiceRequest';
+import {
+    cleanUp,
+    createRawRecord,
+    expectOnlyRecord,
+    fetchRawList,
+    fetchRawRecord,
+    keezApi,
+    runId,
+} from './support/staging';
 
 // Keez delivers this email. example.com is reserved (RFC 2606), so by default nobody receives it.
 const EMAIL_TO = process.env.KEEZ_STAGING_EMAIL_TO || 'keez-node-contract@example.com';
@@ -227,6 +238,129 @@ describe('Invoices on Keez staging', () => {
             await deleteInvoice(invoiceId);
 
             await expect(keezApi.getInvoiceByExternalId(invoiceId)).rejects.toThrow(KeezApiError);
+        });
+    });
+
+    // The library decides from these answers which amounts to send, so they are checked on what Keez stores.
+    describe('an invoice in EUR for a partner abroad', () => {
+        // A natural person: Keez looks up a company abroad by its VAT number and replaces its details
+        const partnerAbroad: NaturalPartner = {
+            isLegalPerson: false,
+            partnerName: `Contract test partner ${runId}`,
+            countryCode: 'DE',
+            countryName: 'Germania',
+            countyName: 'Berlin',
+            cityName: 'Berlin',
+            addressDetails: 'Beispielstr. 1',
+        };
+        const eurAmounts = {
+            originalNetAmount: 100,
+            originalVatAmount: 21,
+            netAmount: 100,
+            vatAmount: 21,
+            grossAmount: 121,
+        };
+        const ronAmounts = {
+            originalNetAmountCurrency: 482,
+            originalVatAmountCurrency: 101.22,
+            netAmountCurrency: 482,
+            vatAmountCurrency: 101.22,
+            grossAmountCurrency: 583.22,
+        };
+
+        function eurRequest(series: string, line: Partial<InvoiceLineItem> = {}): InvoiceRequestV2 {
+            const today = getCurrentDateNumber();
+            return {
+                series,
+                documentDate: today,
+                dueDate: today,
+                currencyCode: 'EUR',
+                paymentType: PaymentType.BANK_TRANSFER,
+                partner: partnerAbroad,
+                items: [
+                    {
+                        itemExternalId: itemId,
+                        measureUnitId: MeasureUnit.PIECE,
+                        quantity: 1,
+                        unitPrice: 100,
+                        vatPercent: 21,
+                        ...eurAmounts,
+                        ...line,
+                    },
+                ],
+            };
+        }
+
+        it('bills the plain amounts in EUR when it has no reference currency', async () => {
+            const invoiceId = await createInvoice(eurRequest(seriesOf('F')));
+
+            const invoice = await keezApi.getInvoiceByExternalId(invoiceId);
+            expect(invoice).toMatchObject({
+                currencyCode: 'EUR',
+                referenceCurrencyCode: 'EUR',
+                exchangeRate: 1,
+                netAmount: 100,
+                grossAmount: 121,
+            });
+            expect(invoice.grossAmountCurrency).toBeUndefined();
+            await deleteInvoice(invoiceId);
+        });
+
+        it('keeps RON amounts next to the EUR ones when RON is its reference currency', async () => {
+            const request = {
+                ...eurRequest(seriesOf('G'), { unitPriceCurrency: 482, ...ronAmounts }),
+                referenceCurrencyCode: 'RON',
+                exchangeRate: 4.82,
+            };
+            const invoiceId = await createInvoice(request);
+
+            await expect(keezApi.getInvoiceByExternalId(invoiceId)).resolves.toMatchObject({
+                currencyCode: 'EUR',
+                referenceCurrencyCode: 'RON',
+                exchangeRate: 4.82,
+                netAmount: 100,
+                grossAmount: 121,
+                netAmountCurrency: 482,
+                grossAmountCurrency: 583.22,
+                items: [{ grossAmount: 121, grossAmountCurrency: 583.22 }],
+            });
+            await deleteInvoice(invoiceId);
+        });
+
+        // Why the library refuses to send a rate or `*Currency` amounts without a reference currency: Keez would
+        // bill the plain amounts, here 482, in EUR. If this test fails, Keez changed and the check can be revisited.
+        it('drops the rate and the second set of amounts when it has no reference currency', async () => {
+            const { referenceCurrencyCode: _dropped, ...body } = buildInvoiceBody({
+                ...eurRequest(seriesOf('H'), {
+                    unitPrice: 482,
+                    unitPriceCurrency: 100,
+                    originalNetAmount: 482,
+                    originalVatAmount: 101.22,
+                    netAmount: 482,
+                    vatAmount: 101.22,
+                    grossAmount: 583.22,
+                    originalNetAmountCurrency: 100,
+                    originalVatAmountCurrency: 21,
+                    netAmountCurrency: 100,
+                    vatAmountCurrency: 21,
+                    grossAmountCurrency: 121,
+                }),
+                referenceCurrencyCode: 'RON',
+                exchangeRate: 4.82,
+            });
+            const invoiceId = await createRawRecord('invoices', body);
+            openInvoices.add(invoiceId);
+
+            const invoice = await keezApi.getInvoiceByExternalId(invoiceId);
+            expect(invoice).toMatchObject({
+                currencyCode: 'EUR',
+                referenceCurrencyCode: 'EUR',
+                exchangeRate: 1,
+                netAmount: 482,
+                grossAmount: 583.22,
+            });
+            expect(invoice.grossAmountCurrency).toBeUndefined();
+            await deleteInvoice(invoiceId);
         });
     });
 });
