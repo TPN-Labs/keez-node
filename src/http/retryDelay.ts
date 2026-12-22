@@ -14,11 +14,16 @@ interface RetryDelayParams {
 /**
  * A random delay up to `baseDelayMs`, doubled on every retry, so that requests that failed together do not
  * retry together. It is added to the time the server asks for in `Retry-After`. Never above `maxDelayMs`.
+ * The random part is chosen within that limit rather than cut off by it, or it would be lost near the limit.
  */
 export function getRetryDelay({ attempt, baseDelayMs, maxDelayMs, response }: RetryDelayParams): number {
     const longestBackoff = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt - 1));
-    const backoff = Math.random() * longestBackoff;
-    return Math.round(Math.min(maxDelayMs, getRetryAfterMs(response) + backoff));
+    const retryAfter = getRetryAfterMs(response);
+    if (retryAfter > maxDelayMs) {
+        // Too long to respect, so wait close to the limit, but not all clients equally long
+        return Math.round(maxDelayMs - Math.random() * Math.min(longestBackoff, maxDelayMs / 2));
+    }
+    return Math.round(retryAfter + Math.random() * Math.min(longestBackoff, maxDelayMs - retryAfter));
 }
 
 /** `Retry-After` is a number of seconds or an HTTP date (RFC 9110, section 10.2.3). 0 if missing or unusable. */

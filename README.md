@@ -88,7 +88,7 @@ const keezApi = new KeezApi({
 });
 ```
 
-The delay before a retry is random, between 0 and `retryBaseDelayMs` doubled on every retry (up to 1, 2 and 4 seconds by default), so that requests that failed together do not retry together. If a 429 or 503 response has a `Retry-After` header, the random delay is added to the time it asks for. No delay is longer than `retryMaxDelayMs`, so a longer `Retry-After` is cut short. The reason for each retry is logged as a warning.
+The delay before a retry is random, between 0 and `retryBaseDelayMs` doubled on every retry (up to 1, 2 and 4 seconds by default), so that requests that failed together do not retry together. If a 429 or 503 response has a `Retry-After` header, the random delay is added to the time it asks for. No delay is longer than `retryMaxDelayMs`: if `Retry-After` asks for more, the delay is random, between half of that limit and the limit. The reason for each retry is logged as a warning.
 
 Only idempotent requests (GET, PUT, DELETE) are retried on 502/503/504 responses and network errors. Non-idempotent requests (POST, PATCH — e.g. creating an invoice) are retried only on HTTP 429, because a rate-limited request was never processed, while after a 502/503/504 or a network error the server may already have applied the request and a retry could duplicate it. Set `retryNonIdempotentRequests: true` to restore retries for POST/PATCH on 502/503/504 and network errors as well.
 

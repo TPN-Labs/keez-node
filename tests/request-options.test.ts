@@ -3,6 +3,7 @@ import { AxiosInstance } from 'axios';
 import { KeezApi } from '@/keezApi';
 import { KeezConstructor } from '@/config/constructorParam';
 import { KeezRequestOptions } from '@/config/requestOptions';
+import { noopLogger } from '@/helpers/keezLogger';
 import { KeezApiError } from '@/errors/KeezError';
 import { CreateItemRequest } from '@/dto/items';
 import { InvoiceRequestV2 } from '@/dto/invoices';
@@ -150,6 +151,27 @@ describe('request options', () => {
             expect(error).toBeInstanceOf(KeezApiError);
             expect(error.originalError).toMatchObject({ code: 'ERR_CANCELED' });
             expect(token.isDone()).toBe(false);
+        });
+
+        it('does not wait for the token when the logger aborts the call as the token is requested', async () => {
+            let sendToken!: () => void;
+            const released = new Promise<void>(resolve => (sendToken = resolve));
+            const settled = jest.fn();
+            nock(STAGING)
+                .post(TOKEN_PATH)
+                .reply(async () => {
+                    await released;
+                    return [200, TOKEN_BODY];
+                });
+            const controller = new AbortController();
+            const logger = { ...noopLogger, info: () => controller.abort() };
+
+            const done = createApi({ logger }).getAllItems(undefined, { signal: controller.signal }).catch(settled);
+            await new Promise(resolve => setTimeout(resolve, 50));
+
+            expect(settled).toHaveBeenCalledWith(expect.any(KeezApiError));
+            sendToken();
+            await done;
         });
 
         it('cancels one call waiting for the token without failing the calls that share it', async () => {

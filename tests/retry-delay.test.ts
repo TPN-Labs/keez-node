@@ -124,9 +124,38 @@ describe('delay between retries', () => {
         });
 
         it('is limited by the maximum delay', async () => {
+            mockRandom(0);
+
             const delays = await runGet({ status: 429, retryAfter: '3600' }, { retryMaxDelayMs: 10_000 });
 
             expect(delays).toEqual([10_000, 10_000, 10_000]);
+        });
+
+        it('still spreads clients out, below the maximum delay, when it is longer than that', async () => {
+            mockRandom(0.5);
+
+            const delays = await runGet({ status: 429, retryAfter: '3600' }, { retryMaxDelayMs: 10_000 });
+
+            expect(delays).toEqual([9500, 9000, 8000]);
+        });
+
+        it('waits at least half the maximum delay when it is longer than that', async () => {
+            mockRandom(ALMOST_ONE);
+
+            const delays = await runGet(
+                { status: 429, retryAfter: '3600' },
+                { retryBaseDelayMs: 10_000, retryMaxDelayMs: 10_000 }
+            );
+
+            expect(delays).toEqual([5000, 5000, 5000]);
+        });
+
+        it('uses the whole room left below the maximum delay', async () => {
+            mockRandom(0.5);
+
+            const delays = await runGet({ status: 429, retryAfter: '9' }, { retryMaxDelayMs: 10_000, maxRetries: 2 });
+
+            expect(delays).toEqual([9500, 9500]);
         });
 
         it.each(['soon', '', 'Wed, 31 Dec 2025 23:59:00 GMT'])('falls back to the backoff for %p', async retryAfter => {
@@ -172,6 +201,22 @@ describe('delay between retries', () => {
             expect(jest.getTimerCount()).toBe(0);
             await done;
             expect(transport.times).toHaveLength(1);
+        });
+
+        it('does not wait when the logger aborts the call on the retry warning', async () => {
+            const transport = failingTransport({ status: 429, retryAfter: '20' });
+            const controller = new AbortController();
+            const logger = { ...noopLogger, warn: () => controller.abort() };
+            const settled = jest.fn();
+
+            const done = createHttpClient({ logger })
+                .get(URL, { adapter: transport.adapter, signal: controller.signal })
+                .catch(settled);
+            await jest.advanceTimersByTimeAsync(0);
+
+            expect(settled).toHaveBeenCalledWith(expect.objectContaining({ code: 'ERR_CANCELED' }));
+            expect(jest.getTimerCount()).toBe(0);
+            await done;
         });
 
         it('does not retry a request aborted while it was running', async () => {
