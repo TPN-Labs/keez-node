@@ -238,15 +238,33 @@ describe.each([
             discountVatValue: 0.63,
             discountGrossValue: 3.63,
         };
+        const currencyAmounts = {
+            originalNetAmountCurrency: 6,
+            originalVatAmountCurrency: 1.26,
+            netAmountCurrency: 5.4,
+            vatAmountCurrency: 1.13,
+            grossAmountCurrency: 6.53,
+            exciseAmountCurrency: 0.25,
+            discountNetValueCurrency: 0.6,
+            discountVatValueCurrency: 0.13,
+            discountGrossValueCurrency: 0.73,
+        };
         const item = line({
             ...discount,
             ...amounts,
+            ...currencyAmounts,
             quantity: 2,
             unitPrice: 15,
             unitPriceCurrency: 3,
             description: 'Sprint 12',
         });
-        const request = invoice([item], { ...discount, notes: 'PO 4711', vatOnCollection: true, exchangeRate: 5 });
+        const request = invoice([item], {
+            ...discount,
+            notes: 'PO 4711',
+            vatOnCollection: true,
+            referenceCurrencyCode: 'EUR',
+            exchangeRate: 5,
+        });
 
         expect(await send(request)).toEqual({
             series: 'INV',
@@ -255,10 +273,12 @@ describe.each([
             currencyCode: 'RON',
             paymentTypeId: PaymentType.BANK_TRANSFER,
             vatOnCollection: true,
+            referenceCurrencyCode: 'EUR',
             exchangeRate: 5,
             comments: 'PO 4711',
             ...discount,
             ...amounts,
+            ...currencyAmounts,
             partner: request.partner,
             invoiceDetails: [
                 {
@@ -270,6 +290,7 @@ describe.each([
                     vatPercent: 21,
                     ...discount,
                     ...amounts,
+                    ...currencyAmounts,
                     itemDescription: 'Sprint 12',
                 },
             ],

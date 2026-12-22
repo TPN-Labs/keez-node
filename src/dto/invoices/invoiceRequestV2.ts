@@ -8,6 +8,10 @@ export interface InvoiceLineItem {
     readonly unitPrice: number;
     readonly unitPriceCurrency?: number;
     readonly vatPercent: number;
+    /**
+     * This and the other plain amounts are in RON, also when `currencyCode` is 'EUR'. The foreign currency amounts go
+     * in the `*Currency` fields. Only invoices with a single foreign currency (rate 1) have plain amounts in it.
+     */
     readonly originalNetAmount: number;
     readonly originalVatAmount: number;
     readonly netAmount: number;
@@ -20,6 +24,15 @@ export interface InvoiceLineItem {
     readonly discountNetValue?: number;
     readonly discountGrossValue?: number;
     readonly discountVatValue?: number;
+    readonly originalNetAmountCurrency?: number;
+    readonly originalVatAmountCurrency?: number;
+    readonly netAmountCurrency?: number;
+    readonly vatAmountCurrency?: number;
+    readonly grossAmountCurrency?: number;
+    readonly exciseAmountCurrency?: number;
+    readonly discountNetValueCurrency?: number;
+    readonly discountGrossValueCurrency?: number;
+    readonly discountVatValueCurrency?: number;
     readonly description?: string;
 }
 
@@ -32,7 +45,31 @@ export interface InvoiceRequestV2 {
     readonly partner: Partner;
     readonly items: InvoiceLineItem[];
     readonly vatOnCollection?: boolean;
+    /**
+     * Currency the invoice is priced in: 'EUR' for an invoice issued in RON but priced in EUR. For an invoice with
+     * EUR amounts only, set both this and `currencyCode` to 'EUR'.
+     */
+    readonly referenceCurrencyCode?: string;
+    /** Exchange rate to RON, or 1 for an invoice with EUR amounts only. Required on foreign currency invoices. */
     readonly exchangeRate?: number;
+    /** Defaults to the total of the lines. */
+    readonly originalNetAmountCurrency?: number;
+    /** Defaults to the total of the lines. */
+    readonly originalVatAmountCurrency?: number;
+    /** Defaults to the total of the lines. */
+    readonly netAmountCurrency?: number;
+    /** Defaults to the total of the lines. */
+    readonly vatAmountCurrency?: number;
+    /** Defaults to the total of the lines. */
+    readonly grossAmountCurrency?: number;
+    /** Defaults to the total of the lines. */
+    readonly exciseAmountCurrency?: number;
+    /** Defaults to the total of the lines. */
+    readonly discountNetValueCurrency?: number;
+    /** Defaults to the total of the lines. */
+    readonly discountGrossValueCurrency?: number;
+    /** Defaults to the total of the lines. */
+    readonly discountVatValueCurrency?: number;
     readonly notes?: string;
     /**
      * Set only for a global (whole-invoice) discount. Keez then requires every line to carry the same discount

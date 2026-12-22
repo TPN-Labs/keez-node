@@ -1,4 +1,6 @@
 import { InvoiceLineItem, InvoiceRequestV2 } from '@/dto/invoices';
+import { buildV2CurrencyFields } from '@/helpers/invoiceCurrency';
+import { roundAmount } from '@/helpers/roundAmount';
 
 type LineAmounts = Partial<
     Pick<
@@ -15,12 +17,6 @@ type LineAmounts = Partial<
     >
 >;
 type AmountOf = (line: LineAmounts) => number | undefined;
-
-/** Rounds to 2 decimals, half away from zero. `toPrecision` drops float noise (1.005 * 100 is 100.49999999999999). */
-function roundAmount(value: number): number {
-    const cents = Math.round(Number((Math.abs(value) * 100).toPrecision(14)));
-    return (Math.sign(value) * cents) / 100;
-}
 
 /** Keez takes line amounts with 2 decimals. `Number` covers numeric strings, which database drivers often return. */
 function lineAmount(value: number | undefined): number | undefined {
@@ -67,12 +63,12 @@ function sharedDiscountValueOnNet(items: InvoiceLineItem[]): boolean | undefined
 
 /** Request body shared by invoice create and update. */
 export function buildV2Body(inv: InvoiceRequestV2) {
-    const invoiceDetails = inv.items.map(item => ({
+    const currencyFields = buildV2CurrencyFields(inv);
+    const invoiceDetails = inv.items.map((item, index) => ({
         itemExternalId: item.itemExternalId,
         measureUnitId: item.measureUnitId,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
-        unitPriceCurrency: item.unitPriceCurrency ?? item.unitPrice,
         vatPercent: item.vatPercent,
         originalNetAmount: lineAmount(item.originalNetAmount),
         originalVatAmount: lineAmount(item.originalVatAmount),
@@ -87,6 +83,7 @@ export function buildV2Body(inv: InvoiceRequestV2) {
         discountGrossValue: lineAmount(item.discountGrossValue),
         discountVatValue: lineAmount(item.discountVatValue),
         itemDescription: item.description,
+        ...currencyFields.lines[index],
     }));
 
     return {
@@ -96,9 +93,11 @@ export function buildV2Body(inv: InvoiceRequestV2) {
         currencyCode: inv.currencyCode,
         paymentTypeId: inv.paymentType,
         vatOnCollection: inv.vatOnCollection ?? false,
+        referenceCurrencyCode: inv.referenceCurrencyCode || undefined,
         exchangeRate: inv.exchangeRate,
         comments: inv.notes,
         ...buildHeaderTotals(invoiceDetails),
+        ...currencyFields.header,
         discountType: inv.discountType,
         discountPercent: inv.discountPercent,
         discountValueOnNet: inv.discountValueOnNet ?? sharedDiscountValueOnNet(inv.items),

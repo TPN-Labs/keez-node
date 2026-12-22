@@ -38,6 +38,16 @@ interface ApiInvoiceItem {
     vatAmount: number;
     vatPercent: number;
     exciseAmount: number;
+    unitPriceCurrency?: number;
+    originalNetAmountCurrency?: number;
+    originalVatAmountCurrency?: number;
+    netAmountCurrency?: number;
+    vatAmountCurrency?: number;
+    grossAmountCurrency?: number;
+    exciseAmountCurrency?: number;
+    discountNetValueCurrency?: number;
+    discountGrossValueCurrency?: number;
+    discountVatValueCurrency?: number;
 }
 
 interface ApiInvoiceResponse {
@@ -111,6 +121,16 @@ export async function apiGetInvoiceByExternalId(params: ViewInvoiceParams): Prom
             vatAmount: item.vatAmount,
             vatPercent: item.vatPercent,
             exciseAmount: item.exciseAmount,
+            unitPriceCurrency: item.unitPriceCurrency,
+            originalNetAmountCurrency: item.originalNetAmountCurrency,
+            originalVatAmountCurrency: item.originalVatAmountCurrency,
+            netAmountCurrency: item.netAmountCurrency,
+            vatAmountCurrency: item.vatAmountCurrency,
+            grossAmountCurrency: item.grossAmountCurrency,
+            exciseAmountCurrency: item.exciseAmountCurrency,
+            discountNetValueCurrency: item.discountNetValueCurrency,
+            discountGrossValueCurrency: item.discountGrossValueCurrency,
+            discountVatValueCurrency: item.discountVatValueCurrency,
         }));
 
         return {
