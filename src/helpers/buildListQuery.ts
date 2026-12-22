@@ -1,6 +1,6 @@
 import { PaginationParams } from '@/dto/common/paginationParams';
 import { OrderBy } from '@/dto/common/orderParams';
-import { KeezError } from '@/errors/KeezError';
+import { KeezValidationError } from '@/errors/KeezError';
 
 const SEPARATOR = ' AND ';
 
@@ -54,7 +54,7 @@ function formatCondition({ option, target, value }: FilterCondition): string {
     // Keez splits on "and" in any letter case, documents no way to escape it, and
     // silently drops the part after it, so the call would return wrong records.
     if (/(?<![\p{L}\p{N}_])and(?![\p{L}\p{N}_])/iu.test(String(value))) {
-        throw new KeezError(`Invalid "${option}" filter: Keez filter values cannot contain the word "and"`);
+        throw new KeezValidationError(`Invalid "${option}" filter: Keez filter values cannot contain the word "and"`);
     }
     return `${target}:${value}`;
 }

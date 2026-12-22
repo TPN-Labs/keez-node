@@ -9,6 +9,7 @@ import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getCurrentDateNumber } from '@/helpers/currentDate';
 import { toPartnerBody } from '@/api/invoices/partnerMapper';
 import { buildV1CurrencyFields } from '@/helpers/invoiceCurrency';
+import { toDateNumber } from '@/helpers/invoiceDate';
 import { getErrorMessage, getValidationErrorMessage } from '@/helpers/errorMessage';
 import { encodeClientEid } from '@/helpers/encodePathId';
 
@@ -28,7 +29,7 @@ function isV2Invoice(invoice: InvoiceRequest | InvoiceRequestV2): invoice is Inv
 
 function buildV1Body(inv: InvoiceRequest) {
     const currentDate = getCurrentDateNumber();
-    const documentDate = inv.documentDate ?? currentDate;
+    const documentDate = toDateNumber(inv.documentDate ?? currentDate, 'documentDate');
     const exciseAmount = inv.exciseAmount ?? 0;
     const currencyFields = buildV1CurrencyFields(inv);
 
@@ -36,7 +37,7 @@ function buildV1Body(inv: InvoiceRequest) {
         series: inv.series,
         documentDate,
         // Keez refuses a due date before the document date.
-        dueDate: inv.dueDate ?? Math.max(documentDate, currentDate),
+        dueDate: toDateNumber(inv.dueDate ?? Math.max(documentDate, currentDate), 'dueDate'),
         vatOnCollection: inv.vatOnCollection ?? false,
         currencyCode: inv.currencyCode,
         referenceCurrencyCode: inv.referenceCurrencyCode || undefined,

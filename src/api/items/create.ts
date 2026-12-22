@@ -1,6 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { CreateItemRequest } from '@/dto/items';
-import { KeezApiError, KeezError } from '@/errors/KeezError';
+import { KeezApiError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getErrorMessage } from '@/helpers/errorMessage';
@@ -46,10 +46,6 @@ export async function apiCreateItem(params: CreateItemParams): Promise<string> {
 /** Keez only accepts a caller-chosen ID through its replace endpoint, which does not echo it back. */
 export async function apiCreateItemWithId(params: CreateItemWithIdParams): Promise<string> {
     const { externalId } = params;
-    if (!externalId) {
-        throw new KeezError('An external ID is required to create an item with a chosen ID');
-    }
-
     const client = params.httpClient ?? axios;
     const url = `${params.baseDomain}/api/v1.0/public-api/${encodeClientEid(params.appClientId)}/items/${encodePathId(externalId)}`;
 

@@ -31,6 +31,10 @@ import {
     UpdateItemRequest,
 } from './dto/items';
 import { buildRecipients } from './helpers/buildRecipients';
+import { encodePathId } from './helpers/encodePathId';
+import { requireId } from './helpers/requireId';
+import { validateConfig } from './helpers/validateConfig';
+import { validateInvoice, validateInvoiceV2 } from './helpers/validateInvoice';
 import { KeezLogger, noopLogger } from './helpers/keezLogger';
 import { createHttpClient } from './http/createHttpClient';
 import { KeezApiError } from './errors/KeezError';
@@ -56,6 +60,7 @@ export class KeezApi {
     public readonly items: ItemClient;
 
     constructor(params: KeezConstructor) {
+        validateConfig(params);
         this.appId = params.applicationId;
         this.apiSecret = params.secret;
         this.apiClientId = params.clientEid;
@@ -173,6 +178,8 @@ export class KeezApi {
         }
     }
 
+    // The methods below check their input before `request`, so that invalid input does not even request a token.
+
     // ==================== INVOICE METHODS (kept for backward compatibility) ====================
 
     public async getAllInvoices(params?: InvoiceFilterParams) {
@@ -185,6 +192,7 @@ export class KeezApi {
     }
 
     public async getInvoiceByExternalId(invoiceExternalId: string) {
+        encodePathId(invoiceExternalId);
         return this.request(commonParams =>
             apiGetInvoiceByExternalId({
                 ...commonParams,
@@ -199,8 +207,9 @@ export class KeezApi {
         emailOrParams: string | SendInvoiceEmailParams,
         invoiceExternalId: string
     ): Promise<string> {
-        // Checked here as well, so that an invalid recipient does not even request a token
+        // Checked here as well, so that invalid input does not even request a token
         buildRecipients(emailOrParams);
+        requireId(invoiceExternalId);
         return this.request(commonParams =>
             apiSendInvoice({
                 ...commonParams,
@@ -217,6 +226,7 @@ export class KeezApi {
     public async createInvoice(invoiceParams: InvoiceRequest): Promise<string>;
     public async createInvoice(invoiceParams: InvoiceRequestV2): Promise<string>;
     public async createInvoice(invoiceParams: InvoiceRequest | InvoiceRequestV2) {
+        validateInvoice(invoiceParams);
         return this.request(commonParams =>
             apiCreateInvoice({
                 ...commonParams,
@@ -226,6 +236,7 @@ export class KeezApi {
     }
 
     public async validateInvoice(invoiceExternalId: string) {
+        requireId(invoiceExternalId);
         return this.request(commonParams =>
             apiValidateInvoice({
                 ...commonParams,
@@ -235,6 +246,8 @@ export class KeezApi {
     }
 
     public async updateInvoice(invoiceId: string, invoice: InvoiceRequestV2): Promise<void> {
+        encodePathId(invoiceId);
+        validateInvoiceV2(invoice);
         return this.request(commonParams =>
             apiUpdateInvoice({
                 ...commonParams,
@@ -245,6 +258,7 @@ export class KeezApi {
     }
 
     public async deleteInvoice(invoiceId: string): Promise<void> {
+        requireId(invoiceId);
         return this.request(commonParams =>
             apiDeleteInvoice({
                 ...commonParams,
@@ -254,6 +268,7 @@ export class KeezApi {
     }
 
     public async submitInvoiceToEfactura(invoiceId: string): Promise<string> {
+        requireId(invoiceId);
         return this.request(commonParams =>
             apiSubmitEfactura({
                 ...commonParams,
@@ -263,6 +278,7 @@ export class KeezApi {
     }
 
     public async cancelInvoice(invoiceId: string): Promise<void> {
+        requireId(invoiceId);
         return this.request(commonParams =>
             apiCancelInvoice({
                 ...commonParams,
@@ -272,6 +288,7 @@ export class KeezApi {
     }
 
     public async downloadInvoicePdf(invoiceId: string): Promise<Buffer> {
+        encodePathId(invoiceId);
         return this.request(commonParams =>
             apiDownloadInvoicePdf({
                 ...commonParams,
@@ -292,6 +309,7 @@ export class KeezApi {
     }
 
     public async getItemByExternalId(itemId: string): Promise<ItemResponse> {
+        encodePathId(itemId);
         return this.request(commonParams =>
             apiGetItemById({
                 ...commonParams,
@@ -314,6 +332,7 @@ export class KeezApi {
      * so an existing item with this ID is overwritten.
      */
     public async createItemWithId(externalId: string, item: CreateItemRequest): Promise<string> {
+        encodePathId(externalId);
         return this.request(commonParams =>
             apiCreateItemWithId({
                 ...commonParams,
@@ -328,6 +347,7 @@ export class KeezApi {
      * same endpoint, so an unknown ID may create a new item instead of failing.
      */
     public async updateItem(itemId: string, item: UpdateItemRequest): Promise<void> {
+        encodePathId(itemId);
         return this.request(commonParams =>
             apiUpdateItem({
                 ...commonParams,
@@ -338,6 +358,7 @@ export class KeezApi {
     }
 
     public async patchItem(itemId: string, item: PatchItemRequest): Promise<void> {
+        encodePathId(itemId);
         return this.request(commonParams =>
             apiPatchItem({
                 ...commonParams,

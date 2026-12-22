@@ -32,3 +32,15 @@ export class KeezApiError extends KeezError {
         this.name = 'KeezApiError';
     }
 }
+
+/** Input rejected locally, before any request is sent. */
+export class KeezValidationError extends KeezError {
+    constructor(
+        message: string,
+        /** Everything wrong with the input, one entry per problem. */
+        public readonly problems: readonly string[] = [message]
+    ) {
+        super(message);
+        this.name = 'KeezValidationError';
+    }
+}

@@ -1,7 +1,7 @@
 import axios, { AxiosInstance } from 'axios';
 import { PatchItemRequest } from '@/dto/items';
 import { MeasureUnit } from '@/config/measureUnit';
-import { KeezApiError, KeezError } from '@/errors/KeezError';
+import { KeezApiError, KeezValidationError } from '@/errors/KeezError';
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/config/constants';
 import { KeezLogger, noopLogger } from '@/helpers/keezLogger';
 import { getErrorMessage } from '@/helpers/errorMessage';
@@ -28,7 +28,7 @@ export async function apiPatchItem(params: PatchItemParams): Promise<void> {
     const changes = toItemBody(params.item);
     // Untyped callers can still pass measureUnitId, but Keez ignores it in a patch.
     if (Object.entries(changes).every(([field, value]) => field === 'measureUnitId' || value === undefined)) {
-        throw new KeezError('The item patch contains no supported fields to change');
+        throw new KeezValidationError('The item patch contains no supported fields to change');
     }
 
     // Keez rejects a patch without measureUnitId but ignores its value. Sending the

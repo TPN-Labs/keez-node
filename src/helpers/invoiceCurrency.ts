@@ -1,6 +1,6 @@
 import { InvoiceRequest } from '@/dto/createInvoiceRequest';
 import { InvoiceLineItem, InvoiceRequestV2 } from '@/dto/invoices';
-import { KeezError } from '@/errors/KeezError';
+import { KeezValidationError } from '@/errors/KeezError';
 import { roundAmount } from '@/helpers/roundAmount';
 
 const LOCAL_CURRENCY = 'RON';
@@ -32,6 +32,10 @@ type LineSource = Pick<
 
 type CurrencyHeader = Pick<InvoiceRequestV2, 'currencyCode' | 'referenceCurrencyCode' | 'exchangeRate'>;
 
+function invalidInvoice(problem: string): KeezValidationError {
+    return new KeezValidationError(`Invalid invoice: ${problem}`, [problem]);
+}
+
 function isForeign(currencyCode?: string | null): boolean {
     return !!currencyCode && currencyCode.toUpperCase() !== LOCAL_CURRENCY;
 }
@@ -43,7 +47,7 @@ function parseNumber(value: number | null | undefined, field: string): number | 
     }
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) {
-        throw new KeezError(`Invalid invoice: ${field} must be a valid number`);
+        throw invalidInvoice(`${field} must be a valid number`);
     }
     return parsed;
 }
@@ -51,8 +55,8 @@ function parseNumber(value: number | null | undefined, field: string): number | 
 function required(value: number | undefined, field: string): number {
     const parsed = parseNumber(value, field);
     if (parsed === undefined) {
-        throw new KeezError(
-            `Invalid invoice: ${field} is required when the invoice involves a currency other than RON. ` +
+        throw invalidInvoice(
+            `${field} is required when the invoice involves a currency other than RON. ` +
                 'Plain amounts (netAmount, ...) must be in RON and *Currency amounts in the foreign currency. ' +
                 'If all amounts are in one foreign currency, set referenceCurrencyCode to the same code as ' +
                 'currencyCode and exchangeRate to 1'
@@ -98,7 +102,7 @@ function hasCurrencyAmounts(invoice: CurrencyHeader, lines: LineSource[]): boole
 
     const exchangeRate = required(invoice.exchangeRate, 'exchangeRate');
     if (exchangeRate <= 0) {
-        throw new KeezError('Invalid invoice: exchangeRate must be greater than 0');
+        throw invalidInvoice('exchangeRate must be greater than 0');
     }
 
     const isSingleCurrency = currencyCode?.toUpperCase() === referenceCurrencyCode?.toUpperCase();
@@ -112,8 +116,8 @@ function rejectUnnamedCurrency(invoice: CurrencyHeader, lines: LineSource[]): vo
         (['unitPriceCurrency', ...REQUIRED_AMOUNTS] as const).some(field => line[field] != null)
     );
     if (exchangeRate && exchangeRate !== 1 && hasForeignPrice) {
-        throw new KeezError(
-            'Invalid invoice: referenceCurrencyCode is required when a RON invoice has an exchangeRate and ' +
+        throw invalidInvoice(
+            'referenceCurrencyCode is required when a RON invoice has an exchangeRate and ' +
                 "*Currency amounts. Set it to the currency of those amounts, e.g. 'EUR'"
         );
     }

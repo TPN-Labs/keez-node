@@ -1,11 +1,12 @@
 export { KeezApi } from './keezApi';
-export { KeezError, KeezAuthError, KeezApiError } from './errors/KeezError';
+export { KeezError, KeezAuthError, KeezApiError, KeezValidationError } from './errors/KeezError';
 
 // Config
 export { PaymentType } from './config/paymentType';
 export { MeasureUnit } from './config/measureUnit';
 export { ItemCategory } from './config/itemCategory';
 export { KeezConstructor } from './config/constructorParam';
+export { InvoiceDate } from './helpers/invoiceDate';
 
 // Logger
 export { KeezLogger, noopLogger } from './helpers/keezLogger';

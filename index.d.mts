@@ -1,11 +1,12 @@
 export { KeezApi } from './dist/types/src/keezApi.js';
-export { KeezError, KeezAuthError, KeezApiError } from './dist/types/src/errors/KeezError.js';
+export { KeezError, KeezAuthError, KeezApiError, KeezValidationError } from './dist/types/src/errors/KeezError.js';
 
 // Config
 export { PaymentType } from './dist/types/src/config/paymentType.js';
 export { MeasureUnit } from './dist/types/src/config/measureUnit.js';
 export { ItemCategory } from './dist/types/src/config/itemCategory.js';
 export { KeezConstructor } from './dist/types/src/config/constructorParam.js';
+export { InvoiceDate } from './dist/types/src/helpers/invoiceDate.js';
 
 // Logger
 export { KeezLogger, noopLogger } from './dist/types/src/helpers/keezLogger.js';

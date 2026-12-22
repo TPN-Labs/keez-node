@@ -30,7 +30,7 @@ npm install keez-invoicing
 | `secret` | `string` | Yes | - | API secret |
 | `live` | `boolean` | Yes | - | `true` for production (`app.keez.ro`), `false` for staging (`staging.keez.ro`) |
 | `logger` | `KeezLogger` | No | no-op | Custom logger implementing the `KeezLogger` interface |
-| `maxRetries` | `number` | No | `3` | Maximum retries for transient failures (429, 502, 503, 504, network errors). Set to `0` to disable |
+| `maxRetries` | `number` | No | `3` | Maximum retries for transient failures (429, 502, 503, 504, network errors). Set to `0` to disable. A negative or fractional value or `NaN` throws a `KeezValidationError` |
 | `retryNonIdempotentRequests` | `boolean` | No | `false` | Also retry POST/PATCH on 502/503/504 and network errors. Off by default to avoid duplicating requests the server may already have processed (POST/PATCH are always retried on 429) |
 
 ### Initialization
@@ -209,6 +209,7 @@ import {
     InvoiceRequest,
     InvoiceRequestV2,
     InvoiceLineItem,
+    InvoiceDate,
     Partner,
     LegalPartner,
     NaturalPartner,
@@ -238,6 +239,7 @@ import {
     KeezError,
     KeezAuthError,
     KeezApiError,
+    KeezValidationError,
 } from 'keez-invoicing';
 ```
 
@@ -358,8 +360,8 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | `netAmount` | `number` | Yes | Net amount |
 | `vatAmount` | `number` | Yes | VAT amount |
 | `grossAmount` | `number` | Yes | Gross amount |
-| `documentDate` | `number` | No | Document date (YYYYMMDD). Defaults to today's date in Romania, whatever the time zone of the host |
-| `dueDate` | `number` | No | Due date (YYYYMMDD). Defaults to today's date in Romania, or to `documentDate` if that is later |
+| `documentDate` | `InvoiceDate` | No | Document date, see [Invoice dates](#invoice-dates). Defaults to today's date in Romania, whatever the time zone of the host |
+| `dueDate` | `InvoiceDate` | No | Due date, see [Invoice dates](#invoice-dates). Defaults to today's date in Romania, or to `documentDate` if that is later |
 | `measureUnitId` | `number` | No | Measure unit ID |
 | `quantity` | `number` | No | Quantity |
 | `vatOnCollection` | `boolean` | No | VAT on collection |
@@ -378,8 +380,8 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 | Property | Type | Required | Description |
 |----------|------|----------|-------------|
 | `series` | `string` | Yes | Invoice series |
-| `documentDate` | `number` | Yes | Document date (YYYYMMDD) |
-| `dueDate` | `number` | Yes | Due date (YYYYMMDD) |
+| `documentDate` | `InvoiceDate` | Yes | Document date, see [Invoice dates](#invoice-dates) |
+| `dueDate` | `InvoiceDate` | Yes | Due date, see [Invoice dates](#invoice-dates) |
 | `currencyCode` | `string` | Yes | Currency code (e.g., 'RON') |
 | `paymentType` | `PaymentType` | Yes | Payment type |
 | `partner` | `Partner \| PartnerReference` | Yes | Partner/client details |
@@ -403,6 +405,12 @@ The `UpdateItemRequest` fields plus `externalId`, the read-only `categoryName` a
 
 Line amounts are rounded to 2 decimals, and the invoice-level totals (net, VAT, gross, excise and discount values) are the sums of the rounded lines. A net, VAT or gross total is left out if a line lacks that amount.
 For a global discount, Keez requires every line to carry the same discount settings as the invoice, along with its own discount values.
+
+#### Invoice dates
+
+`InvoiceDate` is a `yyyyMMdd` number (`20260131`), a `'YYYY-MM-DD'` string or a `Date`. A `Date` is a moment in time, so
+it stands for the day it falls on in Romania, whatever the time zone of the host. Use a number or a string if you
+mean a calendar day.
 
 ### InvoiceLineItem
 
@@ -500,9 +508,42 @@ When ANAF knows the CUI, Keez uses the company details registered there instead 
 
 | Class | Description |
 |-------|-------------|
-| `KeezError` | Base error class with `statusCode` and `originalError` properties. Thrown directly when a call is rejected before it is sent, e.g. for a filter value containing the word `and`, an ID that is empty, not a string, or contains a slash where it is part of the URL, or a missing or invalid email recipient |
+| `KeezError` | Base error class with `statusCode` and `originalError` properties. Catch it to handle every error of this library |
+| `KeezValidationError` | Invalid input, rejected before it is sent (extends `KeezError`). `problems` lists everything that is wrong. See [Input validation](#input-validation) |
 | `KeezAuthError` | Authentication errors (extends `KeezError`), including a successful token response without a usable token |
 | `KeezApiError` | API request errors (extends `KeezError`) |
+
+#### Input validation
+
+Invalid input throws a `KeezValidationError` without making any HTTP request, except where noted:
+
+- **Constructor:** `applicationId`, `clientEid` or `secret` is missing or blank, `clientEid` contains a slash, or
+  `maxRetries` is not a whole number of at least 0.
+- **IDs:** empty, not a string, or containing a slash where the ID is part of the URL.
+- **Email recipients:** missing or invalid.
+- **Filters and item patches:** a filter value contains the word `and`, or a patch has nothing to change. A token may be
+  requested first.
+- **`createInvoice` and `updateInvoice`:** the invoice breaks one of the [rules Keez documents](https://app.keez.ro/help/api/invoice_create.html):
+  - `series`, `currencyCode`, `paymentType`, `partner` or the item ID of a line is missing, or there are no lines
+  - `series` contains spaces
+  - a date is not a real day, or `dueDate` is before `documentDate`
+  - a new natural person has neither `addressDetails` nor `identificationNumber`
+  - `discountPercent` is above 100, missing for a `'Percent'` discount, or set for a `'Value'` discount
+  - `discountNetValue` of a line exceeds its `originalNetAmount`
+  - a line does not have the `discountType` and `discountPercent` of a global discount
+  - the exchange rate or a currency amount is missing, see [Foreign currency invoices](#foreign-currency-invoices)
+
+```ts
+try {
+    await keezApi.createInvoice(invoice);
+} catch (error) {
+    if (error instanceof KeezValidationError) {
+        console.error(error.problems); // ['series cannot contain spaces', 'items must contain at least one line']
+    }
+}
+```
+
+Missing line amounts are not checked. Keez decides whether to accept them.
 
 For a failed HTTP request, `originalError` is a plain object without the request headers and body, also available as the standard `cause`:
 

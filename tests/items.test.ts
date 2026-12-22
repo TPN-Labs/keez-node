@@ -209,7 +209,7 @@ describe('Keez API Items', () => {
         });
 
         it('should reject an empty ID', async () => {
-            await expect(keezApi.createItemWithId('', item)).rejects.toThrow('external ID is required');
+            await expect(keezApi.createItemWithId('', item)).rejects.toThrow('Invalid external ID');
         });
     });
 
